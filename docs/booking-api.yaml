@@ -290,6 +290,7 @@ paths:
     post:
       tags: [Admin]
       summary: Cancel a booking and release its slot
+      description: If payment was already received, flag it for manual refund handling; do not initiate an automatic refund.
       security:
         - AdminSession: []
       parameters:
