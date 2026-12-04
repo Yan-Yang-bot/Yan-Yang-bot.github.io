@@ -1,0 +1,375 @@
+openapi: 3.1.0
+info:
+  title: Latent Dynamics Booking API
+  version: 1.0.0
+  description: |
+    API contract for the single-instructor booking system.
+    All timestamps are Unix seconds. Business rules use Asia/Shanghai;
+    browsers display timestamps in the visitor's local timezone.
+servers:
+  - url: https://api.latentdynamics.co/api/v1
+    description: Planned production API host
+tags:
+  - name: Calendar
+  - name: Bookings
+  - name: Payments
+  - name: PayPal Webhook
+  - name: Admin
+paths:
+  /calendar:
+    get:
+      tags: [Calendar]
+      summary: Get opening and busy intervals for a requested range
+      parameters:
+        - name: start
+          in: query
+          required: true
+          description: Inclusive range start, Unix timestamp in seconds.
+          schema: { type: integer, format: int64 }
+        - name: end
+          in: query
+          required: true
+          description: Exclusive range end, Unix timestamp in seconds.
+          schema: { type: integer, format: int64 }
+      responses:
+        '200':
+          description: Calendar intervals in the requested range.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [business_timezone, slot_interval_minutes, open_intervals, busy_intervals]
+                properties:
+                  business_timezone: { type: string, const: Asia/Shanghai }
+                  slot_interval_minutes: { type: integer, const: 30 }
+                  open_intervals:
+                    type: array
+                    items: { $ref: '#/components/schemas/TimeInterval' }
+                  busy_intervals:
+                    type: array
+                    items: { $ref: '#/components/schemas/TimeInterval' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /bookings:
+    post:
+      tags: [Bookings]
+      summary: Create a booking hold without selecting a payment method
+      description: |
+        The backend determines service duration, price and lead time from the fixed
+        service configuration. It validates opening hours, lead time and conflicts,
+        then creates a hold. No PayPal order is created at this stage.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [service_id, start_at, customer]
+              properties:
+                service_id:
+                  type: string
+                  enum: [technical_qa, focused_tutorial, paper_review]
+                start_at: { type: integer, format: int64, description: Unix timestamp seconds }
+                customer:
+                  $ref: '#/components/schemas/Customer'
+                topic: { type: string, maxLength: 2000 }
+                currency: { type: string, enum: [USD, CNY], default: USD }
+      responses:
+        '201':
+          description: Booking hold created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [booking_id, booking_token, status, start_at, end_at, hold_expires_at, status_url]
+                properties:
+                  booking_id: { type: string }
+                  booking_token: { type: string, description: Secret customer access token; returned once }
+                  status: { type: string, const: awaiting_payment_method }
+                  start_at: { type: integer, format: int64 }
+                  end_at: { type: integer, format: int64 }
+                  hold_expires_at: { type: integer, format: int64 }
+                  amount: { type: number }
+                  currency: { type: string, enum: [USD, CNY] }
+                  status_url: { type: string, description: Frontend order-status page URL containing booking ID and access token }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /bookings/{booking_id}:
+    get:
+      tags: [Bookings]
+      summary: Get the customer's booking and current payment state
+      security:
+        - BookingToken: []
+      parameters:
+        - $ref: '#/components/parameters/BookingId'
+      responses:
+        '200':
+          description: Current booking state and active payment instructions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingStatus'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /bookings/{booking_id}/payment:
+    post:
+      tags: [Bookings, Payments]
+      summary: Select or replace the booking payment method
+      description: |
+        Replaces the currently active payment attempt while the booking is unpaid
+        and its hold is valid. For PayPal, creates a fresh PayPal Order and returns
+        its approval URL. For manual methods, returns instructions inline.
+        Opening a PayPal popup is a frontend responsibility.
+      security:
+        - BookingToken: []
+      parameters:
+        - $ref: '#/components/parameters/BookingId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [method]
+              properties:
+                method: { type: string, enum: [paypal, zelle, venmo, wechat] }
+      responses:
+        '200':
+          description: Payment method selected and payment instructions returned.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [method, payment_status]
+                properties:
+                  method: { type: string, enum: [paypal, zelle, venmo, wechat] }
+                  payment_status: { type: string, enum: [pending, processing, awaiting_manual_confirmation] }
+                  paypal_approval_url: { type: string, format: uri }
+                  payment_instructions:
+                    type: object
+                    description: Present for manual methods; contains amount, currency, recipient details/reference or QR image URL.
+                    properties:
+                      amount: { type: number }
+                      currency: { type: string, enum: [USD, CNY] }
+                      booking_reference: { type: string }
+                      recipient: { type: string }
+                      account_hint: { type: string }
+                      qr_image_url: { type: string, format: uri }
+                      note: { type: string }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /webhooks/paypal:
+    post:
+      tags: [PayPal Webhook]
+      summary: Receive all configured PayPal webhook event types
+      description: |
+        One endpoint handles CHECKOUT.ORDER.APPROVED and PAYMENT.CAPTURE.COMPLETED
+        (and relevant failure/denial events). Verify the PayPal transmission
+        signature. On ORDER.APPROVED, capture the current valid order server-to-server.
+        On CAPTURE.COMPLETED, record the capture and confirm the booking. Event
+        handling must be idempotent. This endpoint is called by PayPal, not browsers.
+      parameters:
+        - name: PAYPAL-TRANSMISSION-ID
+          in: header
+          required: true
+          schema: { type: string }
+        - name: PAYPAL-TRANSMISSION-TIME
+          in: header
+          required: true
+          schema: { type: string }
+        - name: PAYPAL-TRANSMISSION-SIG
+          in: header
+          required: true
+          schema: { type: string }
+        - name: PAYPAL-CERT-URL
+          in: header
+          required: true
+          schema: { type: string, format: uri }
+        - name: PAYPAL-AUTH-ALGO
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, event_type, resource]
+              properties:
+                id: { type: string }
+                event_type:
+                  type: string
+                  enum: [CHECKOUT.ORDER.APPROVED, PAYMENT.CAPTURE.COMPLETED, PAYMENT.CAPTURE.DENIED, PAYMENT.CAPTURE.PENDING]
+                resource: { type: object, additionalProperties: true }
+                links: { type: array, items: { type: object, additionalProperties: true } }
+      responses:
+        '200': { description: Event accepted or already processed. }
+        '400': { description: Invalid event or signature. }
+  /admin/session:
+    post:
+      tags: [Admin]
+      summary: Authenticate the single administrator with password and Duo passcode
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password, duo_passcode]
+              properties:
+                password: { type: string, format: password }
+                duo_passcode: { type: string, minLength: 6, maxLength: 12 }
+      responses:
+        '200':
+          description: Authenticated. Server sets a Secure, HttpOnly, SameSite session cookie.
+          headers:
+            Set-Cookie:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    delete:
+      tags: [Admin]
+      summary: End the administrator session
+      security:
+        - AdminSession: []
+      responses:
+        '204': { description: Session ended. }
+  /admin/bookings:
+    get:
+      tags: [Admin]
+      summary: List bookings for the administrator
+      security:
+        - AdminSession: []
+      parameters:
+        - name: start
+          in: query
+          required: false
+          schema: { type: integer, format: int64 }
+        - name: end
+          in: query
+          required: false
+          schema: { type: integer, format: int64 }
+      responses:
+        '200':
+          description: Booking list including customer and payment details.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  bookings:
+                    type: array
+                    items: { $ref: '#/components/schemas/AdminBooking' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /admin/bookings/{booking_id}/confirm-payment:
+    post:
+      tags: [Admin]
+      summary: Confirm a manual payment received
+      security:
+        - AdminSession: []
+      parameters:
+        - $ref: '#/components/parameters/BookingId'
+      responses:
+        '200':
+          description: Payment confirmed and booking locked.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingStatus'
+        '409': { $ref: '#/components/responses/Conflict' }
+  /admin/bookings/{booking_id}/cancel:
+    post:
+      tags: [Admin]
+      summary: Cancel a booking and release its slot
+      security:
+        - AdminSession: []
+      parameters:
+        - $ref: '#/components/parameters/BookingId'
+      responses:
+        '200':
+          description: Booking cancelled.
+  /admin/health:
+    get:
+      tags: [Admin]
+      summary: Verify administrator session
+      security:
+        - AdminSession: []
+      responses:
+        '200': { description: Session valid. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+components:
+  securitySchemes:
+    BookingToken:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque booking access token
+    AdminSession:
+      type: apiKey
+      in: cookie
+      name: booking_admin_session
+  parameters:
+    BookingId:
+      name: booking_id
+      in: path
+      required: true
+      schema: { type: string }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, minLength: 16, maxLength: 128 }
+  schemas:
+    TimeInterval:
+      type: object
+      required: [start, end]
+      properties:
+        start: { type: integer, format: int64, description: Unix timestamp seconds }
+        end: { type: integer, format: int64, description: Unix timestamp seconds; exclusive end }
+    Customer:
+      type: object
+      required: [name, email]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        email: { type: string, format: email }
+    BookingStatus:
+      type: object
+      required: [booking_id, status, payment_method, payment_status, start_at, end_at, hold_expires_at]
+      properties:
+        booking_id: { type: string }
+        status:
+          type: string
+          enum: [awaiting_payment_method, pending_payment, payment_processing, confirmed, expired, cancelled, payment_review_required]
+        payment_method:
+          type: [string, 'null']
+          enum: [paypal, zelle, venmo, wechat, null]
+        payment_status:
+          type: string
+          enum: [not_selected, pending, processing, awaiting_manual_confirmation, paid, failed, superseded, refund_review_required]
+        start_at: { type: integer, format: int64 }
+        end_at: { type: integer, format: int64 }
+        hold_expires_at: { type: integer, format: int64 }
+        amount: { type: number }
+        currency: { type: string, enum: [USD, CNY] }
+        payment_instructions:
+          type: object
+          additionalProperties: true
+    AdminBooking:
+      allOf:
+        - $ref: '#/components/schemas/BookingStatus'
+        - type: object
+          properties:
+            customer: { $ref: '#/components/schemas/Customer' }
+            topic: { type: string }
+            created_at: { type: integer, format: int64 }
+  responses:
+    BadRequest:
+      description: Invalid query parameters.
+    Conflict:
+      description: Slot unavailable, hold expired, or booking is no longer payable.
+    Unauthorized:
+      description: Authentication required or invalid credentials.
+    NotFound:
+      description: Booking not found.
+    ValidationError:
+      description: Request validation failed.
