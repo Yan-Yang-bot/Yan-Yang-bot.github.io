@@ -100,10 +100,10 @@ async function chooseMethod(method){
   if(method==="paypal"){
    if(!data.paypal_approval_url)throw new Error("PayPal did not return an approval URL.");
    popup.location.href=data.paypal_approval_url;
-   booking.payment_method="paypal";booking.payment_status="processing";render();
+   booking.payment_method="paypal";booking.payment_status="processing";params.delete("paypal");history.replaceState(null,"",location.pathname+"?booking_id="+encodeURIComponent(bookingId)+"&token="+encodeURIComponent(token));render();
   }else{
    if(popup)popup.close();
-   booking.payment_method=method;booking.payment_status="awaiting_manual_confirmation";booking.payment_instructions=data.payment_instructions;render();
+   booking.payment_method=method;booking.payment_status="awaiting_manual_confirmation";booking.payment_instructions=data.payment_instructions;params.delete("paypal");history.replaceState(null,"",location.pathname+"?booking_id="+encodeURIComponent(bookingId)+"&token="+encodeURIComponent(token));render();
   }
  }catch(e){if(popup&&!popup.closed)popup.close();showMessage(e.message,"error");$("paymentSection").classList.remove("hidden")}
 }
