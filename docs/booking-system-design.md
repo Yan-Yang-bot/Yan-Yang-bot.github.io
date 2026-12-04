@@ -41,7 +41,7 @@ The paper-review duration is 60 minutes as the current working assumption.
 - Manual payment methods do not require the customer to submit payment proof. The customer sees instructions and an awaiting-manual-confirmation state. The administrator checks the actual account and confirms payment.
 - A booking is confirmed only after verified PayPal capture completion or administrator confirmation of a manual payment.
 - Expired or cancelled bookings release their slots.
-- There is no customer cancellation flow in v1. The administrator can cancel a booking.
+- There is no customer cancellation flow in v1. The administrator can cancel a booking, including a confirmed booking. If money was already received, cancellation flags the booking for separate refund handling; no automatic refund is initiated in v1.
 
 ## 3. Customer pages
 
