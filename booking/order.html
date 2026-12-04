@@ -104,9 +104,9 @@ async function chooseMethod(method){
   if(method==="paypal"){
    if(!data.paypal_approval_url)throw new Error("PayPal did not return an approval URL.");
    popup.location.href=data.paypal_approval_url;
-   booking.payment_method="paypal";booking.payment_status="processing";booking.payment_instructions=null;
+   booking.payment_method="paypal";booking.payment_status="processing";booking.payment_instructions=null;booking.amount=data.amount??booking.prices?.USD;booking.currency=data.currency??"USD";
   }else{
-   booking.payment_method=method;booking.payment_status="awaiting_manual_confirmation";booking.payment_instructions=data.payment_instructions;
+   booking.payment_method=method;booking.payment_status="awaiting_manual_confirmation";booking.payment_instructions=data.payment_instructions;booking.amount=data.amount??data.payment_instructions?.amount??booking.amount;booking.currency=data.currency??data.payment_instructions?.currency??booking.currency;
   }
   params.delete("paypal");history.replaceState(null,"",location.pathname+"?booking_id="+encodeURIComponent(bookingId)+"&token="+encodeURIComponent(token));
   render();
