@@ -33,7 +33,7 @@ paths:
           schema: { type: integer, format: int64 }
       responses:
         '200':
-          description: Calendar intervals in the requested range.
+          description: Daily Beijing opening intervals and occupied intervals overlapping the requested range.
           content:
             application/json:
               schema:
@@ -44,9 +44,11 @@ paths:
                   slot_interval_minutes: { type: integer, const: 30 }
                   open_intervals:
                     type: array
+                    description: Daily 09:00–19:00 Asia/Shanghai intervals overlapping the query range.
                     items: { $ref: '#/components/schemas/TimeInterval' }
                   busy_intervals:
                     type: array
+                    description: Confirmed bookings and unexpired pending holds; no customer data.
                     items: { $ref: '#/components/schemas/TimeInterval' }
         '400': { $ref: '#/components/responses/BadRequest' }
   /bookings:
@@ -54,9 +56,9 @@ paths:
       tags: [Bookings]
       summary: Create a booking hold without selecting a payment method
       description: |
-        The backend determines service duration, price and lead time from the fixed
-        service configuration. It validates opening hours, lead time and conflicts,
-        then creates a hold. No PayPal order is created at this stage.
+        The backend determines service duration and validates service-specific
+        lead time. It checks opening hours and overlap, then creates a temporary
+        booking hold. It does not choose a payment method or create a PayPal order.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -71,13 +73,11 @@ paths:
                   type: string
                   enum: [technical_qa, focused_tutorial, paper_review]
                 start_at: { type: integer, format: int64, description: Unix timestamp seconds }
-                customer:
-                  $ref: '#/components/schemas/Customer'
+                customer: { $ref: '#/components/schemas/Customer' }
                 topic: { type: string, maxLength: 2000 }
-                currency: { type: string, enum: [USD, CNY], default: USD }
       responses:
         '201':
-          description: Booking hold created.
+          description: Booking hold created; no payment method selected.
           content:
             application/json:
               schema:
@@ -90,8 +90,11 @@ paths:
                   start_at: { type: integer, format: int64 }
                   end_at: { type: integer, format: int64 }
                   hold_expires_at: { type: integer, format: int64 }
-                  amount: { type: number }
-                  currency: { type: string, enum: [USD, CNY] }
+                  prices:
+                    type: object
+                    properties:
+                      USD: { type: number }
+                      CNY: { type: number }
                   status_url: { type: string, description: Frontend order-status page URL containing booking ID and access token }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/ValidationError' }
@@ -105,11 +108,10 @@ paths:
         - $ref: '#/components/parameters/BookingId'
       responses:
         '200':
-          description: Current booking state and active payment instructions.
+          description: Current booking state. Includes payment instructions when a manual method is selected.
           content:
             application/json:
-              schema:
-                $ref: '#/components/schemas/BookingStatus'
+              schema: { $ref: '#/components/schemas/BookingStatus' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
   /bookings/{booking_id}/payment:
@@ -117,10 +119,12 @@ paths:
       tags: [Bookings, Payments]
       summary: Select or replace the booking payment method
       description: |
-        Replaces the currently active payment attempt while the booking is unpaid
-        and its hold is valid. For PayPal, creates a fresh PayPal Order and returns
-        its approval URL. For manual methods, returns instructions inline.
-        Opening a PayPal popup is a frontend responsibility.
+        Replaces the active payment method/attempt while the booking is unpaid
+        and its hold is valid. The booking hold deadline is not reset.
+        PayPal selection creates a fresh PayPal Order and returns its approval URL.
+        Manual methods return payment instructions inline. The frontend keeps the
+        order-status page open; for PayPal it opens a popup and navigates that popup
+        to paypal_approval_url.
       security:
         - BookingToken: []
       parameters:
@@ -136,7 +140,7 @@ paths:
                 method: { type: string, enum: [paypal, zelle, venmo, wechat] }
       responses:
         '200':
-          description: Payment method selected and payment instructions returned.
+          description: Payment method selected and its instructions returned.
           content:
             application/json:
               schema:
@@ -145,10 +149,11 @@ paths:
                 properties:
                   method: { type: string, enum: [paypal, zelle, venmo, wechat] }
                   payment_status: { type: string, enum: [pending, processing, awaiting_manual_confirmation] }
-                  paypal_approval_url: { type: string, format: uri }
+                  payment_attempt_id: { type: string }
+                  paypal_approval_url: { type: string, format: uri, description: Present only for PayPal. }
                   payment_instructions:
                     type: object
-                    description: Present for manual methods; contains amount, currency, recipient details/reference or QR image URL.
+                    description: Present only for manual methods.
                     properties:
                       amount: { type: number }
                       currency: { type: string, enum: [USD, CNY] }
@@ -157,18 +162,19 @@ paths:
                       account_hint: { type: string }
                       qr_image_url: { type: string, format: uri }
                       note: { type: string }
-        '409': { $ref: '#/components/responses/Conflict' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /webhooks/paypal:
     post:
       tags: [PayPal Webhook]
-      summary: Receive all configured PayPal webhook event types
+      summary: Receive all configured PayPal webhook event types at one URL
       description: |
-        One endpoint handles CHECKOUT.ORDER.APPROVED and PAYMENT.CAPTURE.COMPLETED
-        (and relevant failure/denial events). Verify the PayPal transmission
-        signature. On ORDER.APPROVED, capture the current valid order server-to-server.
-        On CAPTURE.COMPLETED, record the capture and confirm the booking. Event
-        handling must be idempotent. This endpoint is called by PayPal, not browsers.
+        PayPal calls this endpoint directly. The event_type in the JSON body
+        distinguishes CHECKOUT.ORDER.APPROVED from PAYMENT.CAPTURE.COMPLETED
+        (and configured failure events). Verify the PayPal transmission signature.
+        On ORDER.APPROVED, capture the current valid payment attempt server-to-server.
+        On CAPTURE.COMPLETED, record the capture and confirm the booking.
+        Processing must be idempotent. The browser never calls Capture.
       parameters:
         - name: PAYPAL-TRANSMISSION-ID
           in: header
@@ -211,6 +217,7 @@ paths:
     post:
       tags: [Admin]
       summary: Authenticate the single administrator with password and Duo passcode
+      description: No username is requested; the administrator identity is configured server-side.
       requestBody:
         required: true
         content:
@@ -272,11 +279,10 @@ paths:
         - $ref: '#/components/parameters/BookingId'
       responses:
         '200':
-          description: Payment confirmed and booking locked.
+          description: Manual payment confirmed and booking locked.
           content:
             application/json:
-              schema:
-                $ref: '#/components/schemas/BookingStatus'
+              schema: { $ref: '#/components/schemas/BookingStatus' }
         '409': { $ref: '#/components/responses/Conflict' }
   /admin/bookings/{booking_id}/cancel:
     post:
@@ -287,17 +293,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/BookingId'
       responses:
-        '200':
-          description: Booking cancelled.
-  /admin/health:
-    get:
-      tags: [Admin]
-      summary: Verify administrator session
-      security:
-        - AdminSession: []
-      responses:
-        '200': { description: Session valid. }
-        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200': { description: Booking cancelled and slot released. }
 components:
   securitySchemes:
     BookingToken:
@@ -334,9 +330,12 @@ components:
         email: { type: string, format: email }
     BookingStatus:
       type: object
-      required: [booking_id, status, payment_method, payment_status, start_at, end_at, hold_expires_at]
+      required: [booking_id, status, payment_status, start_at, end_at, hold_expires_at, service_id]
       properties:
         booking_id: { type: string }
+        service_id: { type: string, enum: [technical_qa, focused_tutorial, paper_review] }
+        service_name: { type: string }
+        duration_minutes: { type: integer }
         status:
           type: string
           enum: [awaiting_payment_method, pending_payment, payment_processing, confirmed, expired, cancelled, payment_review_required]
@@ -349,8 +348,13 @@ components:
         start_at: { type: integer, format: int64 }
         end_at: { type: integer, format: int64 }
         hold_expires_at: { type: integer, format: int64 }
-        amount: { type: number }
-        currency: { type: string, enum: [USD, CNY] }
+        amount: { type: [number, 'null'] }
+        currency: { type: [string, 'null'], enum: [USD, CNY, null] }
+        prices:
+          type: object
+          properties:
+            USD: { type: number }
+            CNY: { type: number }
         payment_instructions:
           type: object
           additionalProperties: true
@@ -366,7 +370,7 @@ components:
     BadRequest:
       description: Invalid query parameters.
     Conflict:
-      description: Slot unavailable, hold expired, or booking is no longer payable.
+      description: Slot unavailable, hold expired, booking is no longer payable, or payment has already completed.
     Unauthorized:
       description: Authentication required or invalid credentials.
     NotFound:
