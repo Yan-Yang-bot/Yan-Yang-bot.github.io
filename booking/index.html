@@ -60,7 +60,7 @@ function isOpenSlot(start,duration){
 function allCandidates(){
  const result=[];
  for(const interval of calendar.open_intervals){
-  for(let t=interval.start;t+30*60<=interval.end;t+=30*60) result.push(t);
+  for(let t=Math.ceil(interval.start/1800)*1800;t+30*60<=interval.end;t+=30*60) result.push(t);
  }
  return result;
 }
