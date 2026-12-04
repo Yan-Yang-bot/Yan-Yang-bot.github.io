@@ -89,22 +89,27 @@ function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":
 function escapeAttr(s){return escapeHtml(s)}
 async function chooseMethod(method){
  if(!booking||booking.status==="confirmed"||booking.status==="expired"||booking.status==="cancelled")return;
+ if(paypalPopup&&!paypalPopup.closed)paypalPopup.close();
  let popup=null;
- if(method==="paypal"){popup=window.open("about:blank","latentdynamics_paypal","popup,width=520,height=760");paypalPopup=popup;if(!popup){showMessage("Your browser blocked the PayPal window. Allow pop-ups and try again.","error");return}}
+ if(method==="paypal"){
+  popup=window.open("about:blank","latentdynamics_paypal","popup,width=520,height=760");
+  paypalPopup=popup;
+  if(!popup){showMessage("Your browser blocked the PayPal window. Allow pop-ups and try again.","error");return}
+ }
  setStatus(method==="paypal"?"Payment pending":"Loading payment instructions","");
  showMessage(method==="paypal"?"PayPal is opening in a separate window. This page will check the payment result automatically.":"Loading payment instructions…");
- $("paymentSection").classList.add("hidden");
  try{
   const r=await fetch(API_BASE+"/bookings/"+encodeURIComponent(bookingId)+"/payment",{method:"POST",headers:authHeaders({"Content-Type":"application/json"}),body:JSON.stringify({method})});
   const data=await r.json();if(!r.ok)throw new Error(data.detail||"Could not select this payment method.");
   if(method==="paypal"){
    if(!data.paypal_approval_url)throw new Error("PayPal did not return an approval URL.");
    popup.location.href=data.paypal_approval_url;
-   booking.payment_method="paypal";booking.payment_status="processing";params.delete("paypal");history.replaceState(null,"",location.pathname+"?booking_id="+encodeURIComponent(bookingId)+"&token="+encodeURIComponent(token));render();
+   booking.payment_method="paypal";booking.payment_status="processing";booking.payment_instructions=null;
   }else{
-   if(popup)popup.close();
-   booking.payment_method=method;booking.payment_status="awaiting_manual_confirmation";booking.payment_instructions=data.payment_instructions;params.delete("paypal");history.replaceState(null,"",location.pathname+"?booking_id="+encodeURIComponent(bookingId)+"&token="+encodeURIComponent(token));render();
+   booking.payment_method=method;booking.payment_status="awaiting_manual_confirmation";booking.payment_instructions=data.payment_instructions;
   }
+  params.delete("paypal");history.replaceState(null,"",location.pathname+"?booking_id="+encodeURIComponent(bookingId)+"&token="+encodeURIComponent(token));
+  render();
  }catch(e){if(popup&&!popup.closed)popup.close();showMessage(e.message,"error");$("paymentSection").classList.remove("hidden")}
 }
 document.querySelectorAll(".method").forEach(b=>b.addEventListener("click",()=>chooseMethod(b.dataset.method)));
