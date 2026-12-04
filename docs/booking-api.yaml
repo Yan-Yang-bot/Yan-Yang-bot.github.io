@@ -149,6 +149,8 @@ paths:
                 properties:
                   method: { type: string, enum: [paypal, zelle, venmo, wechat] }
                   payment_status: { type: string, enum: [pending, processing, awaiting_manual_confirmation] }
+                  amount: { type: number }
+                  currency: { type: string, enum: [USD, CNY] }
                   payment_attempt_id: { type: string }
                   paypal_approval_url: { type: string, format: uri, description: Present only for PayPal. }
                   payment_instructions:
