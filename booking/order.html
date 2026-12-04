@@ -27,7 +27,7 @@
 <script>
 const API_BASE="https://api.latentdynamics.co/api/v1";
 const params=new URLSearchParams(location.search),bookingId=params.get("booking_id"),token=params.get("token")||sessionStorage.getItem("booking_token_"+bookingId);
-const $=id=>document.getElementById(id);let booking=null,pollHandle=null;
+const $=id=>document.getElementById(id);let booking=null,pollHandle=null,paypalPopup=null;
 function authHeaders(extra={}){return {...extra,Authorization:"Bearer "+token}}
 function fmt(ts){return new Date(ts*1000).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"})}
 function showMessage(text,kind){$("message").innerHTML=text?'<div class="'+(kind==="error"?"errorbox":kind==="success"?"successbox":"notice")+'">'+text+'</div>':""}
@@ -41,7 +41,7 @@ async function loadBooking(){
  }catch(e){showMessage(e.message,"error")}
 }
 function render(){
- $("amount").textContent=(booking.currency==="CNY"?"¥":"$")+booking.amount;
+ $("amount").textContent=booking.amount!=null?((booking.currency==="CNY"?"¥":"$")+booking.amount+" "+booking.currency):("$"+(booking.prices?.USD??"—")+" / ¥"+(booking.prices?.CNY??"—"));
  $("summary").textContent=booking.service_name+" · "+fmt(booking.start_at)+" – "+fmt(booking.end_at);
  $("bookingId").textContent="Booking ID: "+booking.booking_id;
  if(booking.status==="confirmed"||booking.payment_status==="paid"){
@@ -53,17 +53,18 @@ function render(){
  $("countdown").innerHTML='Reservation hold expires in <span class="timer" id="timer"></span>.';
  updateCountdown();
  const method=booking.payment_method;
+ $("paymentSection").classList.remove("hidden");
+ document.querySelectorAll(".method").forEach(b=>b.classList.toggle("active",b.dataset.method===method));
+ if(method&&booking.payment_instructions)renderInstructions(method,booking.payment_instructions);
+ else $("instructions").classList.add("hidden");
  if(booking.payment_status==="processing"||booking.status==="payment_processing"){
-  setStatus("Payment pending","");showMessage("PayPal is processing your payment. This page will update automatically.");$("paymentSection").classList.add("hidden");$("instructions").classList.add("hidden");
+  setStatus("PayPal payment pending","");showMessage("PayPal is processing your payment. This page will update automatically. You can still choose another payment method.");
  }else{
   setStatus(method?"Awaiting payment":"Choose a payment method","");
-  $("paymentSection").classList.remove("hidden");
-  document.querySelectorAll(".method").forEach(b=>b.classList.toggle("active",b.dataset.method===method));
-  if(method&&booking.payment_instructions)renderInstructions(method,booking.payment_instructions);
-  else $("instructions").classList.add("hidden");
   if(booking.payment_status==="failed"||params.get("paypal")==="cancelled")showMessage("PayPal payment was not completed. You can try PayPal again or choose another payment method.","error");
   else if(method&&method!=="paypal")showMessage("After transferring the displayed amount, please wait for manual payment confirmation.");
-  else showMessage("");
+  else if(method==="paypal")showMessage("PayPal is awaiting your approval in the separate window. You can still choose another payment method.");
+  else showMessage("Choose a payment method to continue.");
  }
 }
 function updateCountdown(){
@@ -89,7 +90,7 @@ function escapeAttr(s){return escapeHtml(s)}
 async function chooseMethod(method){
  if(!booking||booking.status==="confirmed"||booking.status==="expired"||booking.status==="cancelled")return;
  let popup=null;
- if(method==="paypal"){popup=window.open("about:blank","latentdynamics_paypal","popup,width=520,height=760");if(!popup){showMessage("Your browser blocked the PayPal window. Allow pop-ups and try again.","error");return}}
+ if(method==="paypal"){popup=window.open("about:blank","latentdynamics_paypal","popup,width=520,height=760");paypalPopup=popup;if(!popup){showMessage("Your browser blocked the PayPal window. Allow pop-ups and try again.","error");return}}
  setStatus(method==="paypal"?"Payment pending":"Loading payment instructions","");
  showMessage(method==="paypal"?"PayPal is opening in a separate window. This page will check the payment result automatically.":"Loading payment instructions…");
  $("paymentSection").classList.add("hidden");
@@ -107,8 +108,9 @@ async function chooseMethod(method){
  }catch(e){if(popup&&!popup.closed)popup.close();showMessage(e.message,"error");$("paymentSection").classList.remove("hidden")}
 }
 document.querySelectorAll(".method").forEach(b=>b.addEventListener("click",()=>chooseMethod(b.dataset.method)));
-window.addEventListener("message",e=>{if(e.origin!==location.origin||!e.data||e.data.type!=="paypal-return")return;if(e.data.result==="cancelled")showMessage("PayPal payment was cancelled. You can try again or choose another payment method.","error");loadBooking()});
-if(params.get("paypal")==="cancelled")showMessage("PayPal payment was cancelled. You can try again or choose another payment method.","error");
-if(params.get("paypal")==="return")showMessage("PayPal returned you to this booking. Checking payment status…");
+window.addEventListener("message",e=>{if(e.origin!==location.origin||!e.data||e.data.type!=="paypal-return"||e.data.bookingId!==bookingId)return;if(e.data.result==="cancelled")showMessage("PayPal payment was cancelled. You can try again or choose another payment method.","error");else showMessage("PayPal returned you to this booking. Checking payment status…");loadBooking()});
+if(params.has("paypal")&&window.opener){window.opener.postMessage({type:"paypal-return",result:params.get("paypal"),bookingId},location.origin);window.close();}
+else if(params.get("paypal")==="cancelled")showMessage("PayPal payment was cancelled. You can try again or choose another payment method.","error");
+else if(params.get("paypal")==="return")showMessage("PayPal returned you to this booking. Checking payment status…");
 loadBooking();pollHandle=setInterval(()=>{if(booking&&!["confirmed","expired","cancelled"].includes(booking.status))loadBooking()},4000);setInterval(updateCountdown,1000);
 </script></body></html>
