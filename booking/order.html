@@ -96,12 +96,5 @@ async function chooseMethod(method){
  }catch(e){showMessage(e.message,"error")}
 }
 document.querySelectorAll(".method").forEach(b=>b.addEventListener("click",()=>chooseMethod(b.dataset.method)));
-window.addEventListener("message",e=>{if(e.origin!==location.origin||!e.data||e.data.type!=="paypal-return"||e.data.bookingId!==bookingId)return;loadBooking().then(()=>{if(e.data.result==="cancelled")showMessage("PayPal payment was cancelled. You can try again or choose another payment method.","error");else showMessage("PayPal returned you to this booking. Checking payment status…")})});
-if(params.has("paypal")&&window.opener){window.opener.postMessage({type:"paypal-return",result:params.get("paypal"),bookingId},location.origin);window.close();}
-else{
- loadBooking().then(()=>{
-  if(params.get("paypal")==="cancelled")showMessage("PayPal payment was cancelled. You can try again or choose another payment method.","error");
-  else if(params.get("paypal")==="return")showMessage("PayPal returned you to this booking. Checking payment status…");
- });
-}pollHandle=setInterval(()=>{if(booking&&!["confirmed","expired","cancelled"].includes(booking.status))loadBooking()},4000);setInterval(updateCountdown,1000);
+loadBooking();pollHandle=setInterval(()=>{if(booking&&!["confirmed","expired","cancelled"].includes(booking.status))loadBooking()},4000);setInterval(updateCountdown,1000);
 </script></body></html>
