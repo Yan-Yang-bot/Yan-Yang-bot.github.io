@@ -57,7 +57,7 @@ paths:
       description: |
         The backend determines service duration and validates service-specific
         lead time. It checks opening hours and overlap, then creates a temporary
-        booking hold. It does not choose a payment method or create a PayPal order.
+        booking hold without selecting a payment method.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -145,8 +145,8 @@ paths:
                 type: object
                 required: [method, payment_status]
                 properties:
-                  method: { type: string, enum: [paypal, zelle, venmo, wechat] }
-                  payment_status: { type: string, enum: [pending, processing, awaiting_manual_confirmation] }
+                  method: { type: string, enum: [zelle, venmo, wechat] }
+                  payment_status: { type: string, enum: [awaiting_manual_confirmation] }
                   amount: { type: number }
                   currency: { type: string, enum: [USD, CNY] }
                   payment_instructions:
