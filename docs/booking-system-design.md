@@ -37,8 +37,8 @@ The paper-review duration is 60 minutes as the current working assumption.
 - Lead time is measured in effective time, excluding 19:00–07:00 Beijing time.
 - A newly created booking has no selected payment method.
 - The booking hold expires at the earlier of (a) two elapsed hours after creation and (b) the lead-time cutoff.
-- The customer may select or replace the payment method while the booking is unpaid and its hold is valid. Re-selecting PayPal creates a fresh PayPal Order; each selection replaces the active payment attempt.
-- - Manual payment methods do not require the customer to submit payment proof. The customer sees instructions and an awaiting-manual-confirmation state. The administrator checks the actual account and confirms payment.
+- The customer may select or replace the manual payment method while the booking is unpaid and its hold is valid.
+- Manual payment methods do not require the customer to submit payment proof. The customer sees instructions and an awaiting-manual-confirmation state. The administrator checks the actual account and confirms payment.
 - A booking is confirmed only after administrator confirmation of a manual payment.
 - Expired or cancelled bookings release their slots.
 - There is no customer cancellation flow in v1. The administrator can cancel a booking, including a confirmed booking. If money was already received, cancellation flags the booking for separate refund handling; no automatic refund is initiated in v1.
@@ -107,7 +107,7 @@ Admin API:
 - `POST /admin/bookings/{id}/confirm-payment`
 - `POST /admin/bookings/{id}/cancel`
 
-No services endpoint, payment-submission endpoint, PayPal cancel endpoint, PayPal return API endpoint, or frontend Capture endpoint is required.
+No services endpoint, payment-submission endpoint, or online payment-provider callback endpoint is required.
 
 The backend stores bookings, selected payment methods, and admin sessions. Static services, fixed daily opening hours, payment recipient details, QR image location, and the single-admin identity are server-side configuration/constants.
 
