@@ -13,7 +13,6 @@ tags:
   - name: Calendar
   - name: Bookings
   - name: Payments
-  - name: PayPal Webhook
   - name: Admin
 paths:
   /calendar:
@@ -121,10 +120,9 @@ paths:
       description: |
         Replaces the active payment method/attempt while the booking is unpaid
         and its hold is valid. The booking hold deadline is not reset.
-        PayPal selection creates a fresh PayPal Order and returns its approval URL.
-        Manual methods return payment instructions inline. The frontend keeps the
-        order-status page open; for PayPal it opens a popup and navigates that popup
-        to paypal_approval_url.
+        The three supported methods are manual transfers. The backend returns
+        payment instructions inline; the customer stays on the order-status page.
+        The administrator verifies actual receipt and confirms the booking.
       security:
         - BookingToken: []
       parameters:
@@ -137,7 +135,7 @@ paths:
               type: object
               required: [method]
               properties:
-                method: { type: string, enum: [paypal, zelle, venmo, wechat] }
+                method: { type: string, enum: [zelle, venmo, wechat] }
       responses:
         '200':
           description: Payment method selected and its instructions returned.
@@ -151,8 +149,6 @@ paths:
                   payment_status: { type: string, enum: [pending, processing, awaiting_manual_confirmation] }
                   amount: { type: number }
                   currency: { type: string, enum: [USD, CNY] }
-                  payment_attempt_id: { type: string }
-                  paypal_approval_url: { type: string, format: uri, description: Present only for PayPal. }
                   payment_instructions:
                     type: object
                     description: Present only for manual methods.
@@ -166,55 +162,6 @@ paths:
                       note: { type: string }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '409': { $ref: '#/components/responses/Conflict' }
-  /webhooks/paypal:
-    post:
-      tags: [PayPal Webhook]
-      summary: Receive all configured PayPal webhook event types at one URL
-      description: |
-        PayPal calls this endpoint directly. The event_type in the JSON body
-        distinguishes CHECKOUT.ORDER.APPROVED from PAYMENT.CAPTURE.COMPLETED
-        (and configured failure events). Verify the PayPal transmission signature.
-        On ORDER.APPROVED, capture the current valid payment attempt server-to-server.
-        On CAPTURE.COMPLETED, record the capture and confirm the booking.
-        Processing must be idempotent. The browser never calls Capture.
-      parameters:
-        - name: PAYPAL-TRANSMISSION-ID
-          in: header
-          required: true
-          schema: { type: string }
-        - name: PAYPAL-TRANSMISSION-TIME
-          in: header
-          required: true
-          schema: { type: string }
-        - name: PAYPAL-TRANSMISSION-SIG
-          in: header
-          required: true
-          schema: { type: string }
-        - name: PAYPAL-CERT-URL
-          in: header
-          required: true
-          schema: { type: string, format: uri }
-        - name: PAYPAL-AUTH-ALGO
-          in: header
-          required: true
-          schema: { type: string }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [id, event_type, resource]
-              properties:
-                id: { type: string }
-                event_type:
-                  type: string
-                  enum: [CHECKOUT.ORDER.APPROVED, PAYMENT.CAPTURE.COMPLETED, PAYMENT.CAPTURE.DENIED, PAYMENT.CAPTURE.PENDING]
-                resource: { type: object, additionalProperties: true }
-                links: { type: array, items: { type: object, additionalProperties: true } }
-      responses:
-        '200': { description: Event accepted or already processed. }
-        '400': { description: Invalid event or signature. }
   /admin/session:
     post:
       tags: [Admin]
@@ -341,13 +288,13 @@ components:
         duration_minutes: { type: integer }
         status:
           type: string
-          enum: [awaiting_payment_method, pending_payment, payment_processing, confirmed, expired, cancelled, payment_review_required]
+          enum: [awaiting_payment_method, pending_payment, confirmed, expired, cancelled, payment_review_required]
         payment_method:
           type: [string, 'null']
-          enum: [paypal, zelle, venmo, wechat, null]
+          enum: [zelle, venmo, wechat, null]
         payment_status:
           type: string
-          enum: [not_selected, pending, processing, awaiting_manual_confirmation, paid, failed, superseded, refund_review_required]
+          enum: [not_selected, awaiting_manual_confirmation, paid, refund_review_required]
         start_at: { type: integer, format: int64 }
         end_at: { type: integer, format: int64 }
         hold_expires_at: { type: integer, format: int64 }
