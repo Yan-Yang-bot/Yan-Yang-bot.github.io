@@ -72,7 +72,7 @@ The frontend requests the currently displayed calendar range (e.g. one month); c
 
 ### Payment selection
 
-The booking is created before a payment method is chosen. The order-status page always displays all four payment methods. Selecting any method calls the same endpoint:
+The booking is created before a payment method is chosen. The order-status page always displays all three payment methods. Selecting any method calls the same endpoint:
 
 `POST /api/v1/bookings/{id}/payment`
 
