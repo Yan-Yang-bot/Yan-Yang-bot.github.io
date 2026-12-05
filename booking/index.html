@@ -106,16 +106,83 @@ async function loadCalendar(){
 $("prev").onclick=()=>{monthCursor.setMonth(monthCursor.getMonth()-1);selectedDate=null;selectedStart=null;loadCalendar()};
 $("next").onclick=()=>{monthCursor.setMonth(monthCursor.getMonth()+1);selectedDate=null;selectedStart=null;loadCalendar()};
 $("service").onchange=()=>{const s=services[$("service").value];$("price").textContent="$"+s.usd+" / ¥"+s.cny;selectedStart=null;renderDays();renderTimes()};
-$("bookingForm").addEventListener("submit",async e=>{
- e.preventDefault();if(!selectedStart)return;
- const btn=$("submit");btn.disabled=true;btn.textContent="Reserving…";$("error").textContent="";
- try{
-  const r=await fetch(API_BASE+"/bookings",{method:"POST",headers:{"Content-Type":"application/json","Idempotency-Key":crypto.randomUUID()},body:JSON.stringify({service_id:$("service").value,start_at:selectedStart,customer:{name:$("name").value.trim(),email:$("email").value.trim()},topic:$("topic").value.trim()})});
-  const data=await r.json();if(!r.ok)throw new Error(data.detail||"This time is no longer available. Please choose another time.");
-  if(!data.status_url||!data.booking_token)throw new Error("The booking service returned an incomplete response.");
-  sessionStorage.setItem("booking_token_"+data.booking_id,data.booking_token);
-  location.href=data.status_url;
- }catch(err){$("error").textContent=err.message;btn.disabled=false;btn.textContent="Reserve this time";await loadCalendar();}
+let pendingBookingRequest = null;
+
+$("bookingForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    if (!selectedStart) {
+        return;
+    }
+
+    const submitButton = $("submit");
+    submitButton.disabled = true;
+    submitButton.textContent = "Reserving…";
+    $("error").textContent = "";
+
+    const payload = {
+        service_id: $("service").value,
+        start_at: selectedStart,
+        customer: {
+            name: $("name").value.trim(),
+            email: $("email").value.trim()
+        },
+        topic: $("topic").value.trim()
+    };
+
+    const fingerprint = JSON.stringify(payload);
+
+    if (
+        !pendingBookingRequest ||
+        pendingBookingRequest.fingerprint !== fingerprint
+    ) {
+        pendingBookingRequest = {
+            fingerprint,
+            key: crypto.randomUUID()
+        };
+    }
+
+    try {
+        const response = await fetch(API_BASE + "/bookings", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Idempotency-Key": pendingBookingRequest.key
+            },
+            body: fingerprint
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            // Only definite business rejections discard this key.
+            // For 5xx and other uncertain responses, retain it so a retry
+            // can retrieve the original result if the booking was committed.
+            if ([400, 409, 422].includes(response.status)) {
+                pendingBookingRequest = null;
+            }
+
+            throw new Error(
+                data.detail || "This time is no longer available. Please choose another time."
+            );
+        }
+
+        if (!data.status_url || !data.booking_token) {
+            throw new Error("The booking service returned an incomplete response.");
+        }
+
+        pendingBookingRequest = null;
+        sessionStorage.setItem(
+            "booking_token_" + data.booking_id,
+            data.booking_token
+        );
+        location.href = data.status_url;
+    } catch (error) {
+        $("error").textContent = error.message;
+        submitButton.disabled = false;
+        submitButton.textContent = "Reserve this time";
+        await loadCalendar();
+    }
 });
 $("service").dispatchEvent(new Event("change"));loadCalendar();
 </script></body></html>
