@@ -65,7 +65,7 @@ const services = {
 const $=id=>document.getElementById(id);
 const dateFormatter=new Intl.DateTimeFormat("en-CA",{timeZone:BUSINESS_TZ,year:"numeric",month:"2-digit",day:"2-digit"});
 function dateKey(y,m,d){return [y,String(m+1).padStart(2,"0"),String(d).padStart(2,"0")].join("-")}
-function dateKeyFromTs(ts){return dateFormatter.format(new Date(ts*1000))}
+function dateKeyFromTs(ts){const p=Object.fromEntries(new Intl.DateTimeFormat("en-US",{timeZone:BUSINESS_TZ,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(ts*1000)).map(x=>[x.type,x.value]));return p.year+"-"+p.month+"-"+p.day}
 function beijingTs(key,hour=0,minute=0){
  const [y,m,d]=key.split("-").map(Number);
  return Math.floor(Date.UTC(y,m-1,d,hour-8,minute,0)/1000);
@@ -135,6 +135,7 @@ function renderTimeline(){
  if(!selectedDate){$("dayLabel").textContent="Select a date";timeline.innerHTML="";updateSummary();return}
  const [y,m,d]=selectedDate.split("-").map(Number);
  $("dayLabel").textContent=new Date(Date.UTC(y,m-1,d)).toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric",year:"numeric",timeZone:"UTC"});
+ $("slotHint").textContent="Click an available time to select a start. The highlighted block uses the selected session length.";
  let html="";
  // Show 07:00–21:00. Only returned open intervals are selectable; all other times stay grey.
  for(let minuteOfDay=7*60;minuteOfDay<21*60;minuteOfDay+=5){
