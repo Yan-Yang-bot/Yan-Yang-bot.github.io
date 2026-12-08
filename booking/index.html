@@ -62,6 +62,7 @@
 <script>
 const API_BASE = "https://api.latentdynamics.co/api/v1";
 const BUSINESS_TZ = "Asia/Shanghai";
+const dateParts=ts=>{const parts=new Intl.DateTimeFormat("en-CA",{timeZone:BUSINESS_TZ,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(ts*1000));const o={};for(const p of parts)o[p.type]=p.value;return {year:Number(o.year),month:Number(o.month),day:Number(o.day)}};
 const services = {
  technical_qa:{duration:30,usd:15,cny:100,lead:4},
  focused_tutorial:{duration:40,usd:40,cny:250,lead:6},
@@ -73,7 +74,6 @@ const monthCursor=new Date(initialBusinessDate.year,initialBusinessDate.month-1,
 let calendar={open_intervals:[],busy_intervals:[]},selectedDate=null,selectedStart=null;
 const weekday=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 $("week").innerHTML=weekday.map(x=>"<div>"+x+"</div>").join("");
-const dateParts=ts=>{const parts=new Intl.DateTimeFormat("en-CA",{timeZone:BUSINESS_TZ,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(ts*1000));const o={};for(const p of parts)o[p.type]=p.value;return {year:Number(o.year),month:Number(o.month),day:Number(o.day)}};
 const dateKeyFromTs=ts=>{const p=dateParts(ts);return p.year+"-"+String(p.month).padStart(2,"0")+"-"+String(p.day).padStart(2,"0")};
 const keyParts=key=>{const [y,m,d]=key.split("-").map(Number);return {y,m,d}};
 const beijingMidnight=key=>{const p=keyParts(key);return Date.UTC(p.y,p.m-1,p.d,-8,0,0)/1000};
