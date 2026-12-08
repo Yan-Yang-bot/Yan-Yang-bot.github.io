@@ -16,6 +16,7 @@
 .tick{position:absolute;left:62px;right:0;height:14px;border:0;border-bottom:1px solid #f0f1f3;padding:0;background:#f2f3f5;cursor:not-allowed}
 .tick.open{background:#fff;cursor:pointer}
 .tick.open:hover:not(:disabled){background:#edf4ff}
+.tick.open:disabled{background:#f2f3f5}
 .tick:disabled{cursor:not-allowed}
 .tick.busy{background:#e5e7eb}
 .selected-block{position:absolute;left:64px;right:5px;z-index:3;border:1px solid #2868d7;background:#dceaff;color:#174da7;border-radius:6px;padding:5px 8px;font-size:12px;font-weight:650;pointer-events:none;overflow:hidden}
@@ -67,7 +68,8 @@ const services = {
  paper_review:{duration:60,usd:100,cny:650,lead:18}
 };
 const $=id=>document.getElementById(id);
-const monthCursor=new Date();monthCursor.setDate(1);monthCursor.setHours(12,0,0,0);
+const initialBusinessDate=dateParts(Math.floor(Date.now()/1000));
+const monthCursor=new Date(initialBusinessDate.year,initialBusinessDate.month-1,1,12,0,0,0);
 let calendar={open_intervals:[],busy_intervals:[]},selectedDate=null,selectedStart=null;
 const weekday=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 $("week").innerHTML=weekday.map(x=>"<div>"+x+"</div>").join("");
