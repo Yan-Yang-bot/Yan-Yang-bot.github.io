@@ -147,7 +147,7 @@ function renderTimeline(){
   const classes=["timeline-cell",isOpen?"open":"closed",isBusy?"busy":"",isSelected?"selected-block":""].filter(Boolean).join(" ");
   const disabled=!isOpen||isBusy;
   const text=isSelected&&start===selectedStart?'<span class="timeline-selection-label">'+fmtTime(selectedStart)+'–'+fmtTime(selectedStart+svc.duration*60)+' · '+svc.duration+' min</span>':"";
-  html+='<div class="timeline-row"><div class="timeline-label">'+label+'</div><button type="button" class="'+classes+'" data-start="'+start+'" '+(disabled?'disabled':'')+' aria-label="'+fmtTime(start)+'"></button>'+text+'</div>';
+  html+='<div class="timeline-row"><div class="timeline-label">'+label+'</div><button type="button" class="'+classes+'" data-start="'+start+'" '+(disabled?'disabled':'')+' aria-label="'+fmtTime(start)+'">'+text+'</button></div>';
  }
  timeline.innerHTML=html;
  timeline.querySelectorAll("[data-start]").forEach(button=>button.addEventListener("click",()=>{
