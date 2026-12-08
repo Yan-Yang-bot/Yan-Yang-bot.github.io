@@ -5,7 +5,18 @@
 <title>Book a session</title>
 <style>
 :root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#18212b;background:#f7f8fa;font-synthesis:none}
-*{box-sizing:border-box}body{margin:0;padding:32px 20px}a{color:inherit}.shell{max-width:1120px;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:28px}.brand{font-weight:700;letter-spacing:-.03em;text-decoration:none}.muted{color:#667085}.layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(300px,.85fr);gap:22px}.panel{background:white;border:1px solid #e5e8ed;border-radius:16px;padding:22px;box-shadow:0 5px 20px #18212b08}h1{font-size:30px;letter-spacing:-.04em;margin:0 0 8px}h2{font-size:18px;margin:0 0 16px}.monthbar{display:flex;align-items:center;justify-content:space-between;margin:18px 0}.monthbar button,.time,.day{border:1px solid #e5e8ed;background:white;border-radius:9px;cursor:pointer}.monthbar button{width:36px;height:36px;font-size:18px}.week,.days{display:grid;grid-template-columns:repeat(7,1fr);gap:7px}.week div{text-align:center;color:#667085;font-size:12px;padding:7px}.day{min-height:48px;font-size:14px;position:relative}.day:disabled{cursor:default;color:#c0c5ce;background:#fafafa}.day.has-free:after{content:"";position:absolute;bottom:6px;left:calc(50% - 3px);width:6px;height:6px;border-radius:50%;background:#26966b}.day.selected{border-color:#2868d7;background:#eef4ff;color:#174da7}.day.empty{visibility:hidden}.times{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.time{padding:9px 12px;font-size:13px}.time.selected{background:#eaf2ff;border-color:#2868d7;color:#174da7}.field{display:block;margin:15px 0}.field span{display:block;font-size:13px;font-weight:600;margin-bottom:7px}.field input,.field select,.field textarea{width:100%;border:1px solid #d8dde5;border-radius:9px;padding:11px 12px;font:inherit;background:white}.field textarea{min-height:88px;resize:vertical}.price{background:#f6f8fb;border-radius:10px;padding:13px;margin:15px 0;display:flex;justify-content:space-between;align-items:center}.primary{width:100%;border:0;border-radius:10px;background:#1d2939;color:white;font-weight:650;padding:13px 16px;font:inherit;cursor:pointer}.primary:disabled{opacity:.45;cursor:not-allowed}.notice{font-size:13px;color:#667085;line-height:1.5;margin-top:12px}.error{color:#b42318;font-size:13px;margin-top:12px;min-height:18px}.slot-hint{font-size:13px;color:#667085;margin-top:10px}.required{color:#b42318}@media(max-width:760px){body{padding:20px 12px}.layout{grid-template-columns:1fr}.panel{padding:17px}h1{font-size:25px}}
+*{box-sizing:border-box}body{margin:0;padding:32px 20px}a{color:inherit}.shell{max-width:1120px;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:28px}.brand{font-weight:700;letter-spacing:-.03em;text-decoration:none}.muted{color:#667085}.layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(300px,.85fr);gap:22px}.panel{background:white;border:1px solid #e5e8ed;border-radius:16px;padding:22px;box-shadow:0 5px 20px #18212b08}h1{font-size:30px;letter-spacing:-.04em;margin:0 0 8px}h2{font-size:18px;margin:0 0 16px}.monthbar{display:flex;align-items:center;justify-content:space-between;margin:18px 0}.monthbar button,.day{border:1px solid #e5e8ed;background:white;border-radius:9px;cursor:pointer}.monthbar button{width:36px;height:36px;font-size:18px}.week,.days{display:grid;grid-template-columns:repeat(7,1fr);gap:7px}.week div{text-align:center;color:#667085;font-size:12px;padding:7px}.day{min-height:48px;font-size:14px;position:relative}.day:disabled{cursor:default;color:#c0c5ce;background:#fafafa}.day.has-free:after{content:"";position:absolute;bottom:6px;left:calc(50% - 3px);width:6px;height:6px;border-radius:50%;background:#26966b}.day.selected{border-color:#2868d7;background:#eef4ff;color:#174da7}.day.empty{visibility:hidden}
+.times{margin-top:14px}
+.timeline-scroll{max-height:480px;overflow:auto;border:1px solid #e5e8ed;border-radius:9px;background:#fff}
+.timeline{display:grid;grid-template-columns:82px minmax(0,1fr);position:relative}
+.time-labels,.time-track{position:relative}
+.time-label{position:absolute;right:8px;transform:translateY(-50%);white-space:nowrap;color:#667085;font-size:11px}
+.time-track{cursor:crosshair;background:#fff;border-left:1px solid #e5e8ed;touch-action:pan-y}
+.hour-line{position:absolute;left:0;right:0;border-top:1px solid #e5e8ed;pointer-events:none}
+.unavailable{position:absolute;left:0;right:0;background:#e5e8ed;pointer-events:none;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#667085;font-size:11px}
+.booking-block{position:absolute;left:4px;right:4px;border:1px solid #2868d7;background:#dce9ff;color:#174da7;border-radius:4px;padding:2px 6px;font-size:12px;overflow:hidden;pointer-events:none}
+.timeline-legend{font-size:12px;color:#667085;margin-top:8px}
+.field{display:block;margin:15px 0}.field span{display:block;font-size:13px;font-weight:600;margin-bottom:7px}.field input,.field select,.field textarea{width:100%;border:1px solid #d8dde5;border-radius:9px;padding:11px 12px;font:inherit;background:white}.field textarea{min-height:88px;resize:vertical}.price{background:#f6f8fb;border-radius:10px;padding:13px;margin:15px 0;display:flex;justify-content:space-between;align-items:center}.primary{width:100%;border:0;border-radius:10px;background:#1d2939;color:white;font-weight:650;padding:13px 16px;font:inherit;cursor:pointer}.primary:disabled{opacity:.45;cursor:not-allowed}.notice{font-size:13px;color:#667085;line-height:1.5;margin-top:12px}.error{color:#b42318;font-size:13px;margin-top:12px;min-height:18px}.slot-hint{font-size:13px;color:#667085;margin-top:10px}.required{color:#b42318}@media(max-width:760px){body{padding:20px 12px}.layout{grid-template-columns:1fr}.panel{padding:17px}h1{font-size:25px}}
 </style>
 </head>
 <body><main class="shell">
@@ -16,9 +27,9 @@
 <h2>1. Choose a date and time</h2>
 <div class="monthbar"><button id="prev" aria-label="Previous month">‹</button><strong id="monthLabel"></strong><button id="next" aria-label="Next month">›</button></div>
 <div class="week" id="week"></div><div class="days" id="days"></div>
-<div class="slot-hint" id="slotHint">Select a date to see available start times.</div>
+<div class="slot-hint" id="slotHint">Select a date to see the timeline.</div>
 <div class="times" id="times"></div>
-<p class="notice">Opening hours: 09:00–19:00 Beijing time, every day. A session must finish before closing time.</p>
+<p class="notice">Opening hours: 09:00–19:00 Beijing time, every day. A session must finish by closing time.</p>
 </section>
 <section class="panel">
 <h2>2. Session details</h2>
@@ -39,150 +50,305 @@
 </form>
 </section></div></main>
 <script>
-const API_BASE = "https://api.latentdynamics.co/api/v1"; // Set to the deployed Lightsail API origin.
+const API_BASE = "https://api.latentdynamics.co/api/v1";
 const services = {
- technical_qa:{duration:30,usd:15,cny:100,lead:4},
- focused_tutorial:{duration:40,usd:40,cny:250,lead:6},
- paper_review:{duration:60,usd:100,cny:650,lead:18}
+    technical_qa: {duration: 30, usd: 15, cny: 100},
+    focused_tutorial: {duration: 40, usd: 40, cny: 250},
+    paper_review: {duration: 60, usd: 100, cny: 650}
 };
-const $=id=>document.getElementById(id);
-const localDateKey=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
-const monthCursor=new Date();monthCursor.setDate(1);monthCursor.setHours(0,0,0,0);
-let calendar={open_intervals:[],busy_intervals:[],slot_interval_minutes:30},selectedDate=null,selectedStart=null;
-const weekday=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
-$("week").innerHTML=weekday.map(x=>"<div>"+x+"</div>").join("");
-function overlaps(a,b,c,d){return a<d&&c<b}
-function isOpenSlot(start,duration){
- const end=start+duration*60;
- return calendar.open_intervals.some(x=>start>=x.start&&end<=x.end)&&
- !calendar.busy_intervals.some(x=>overlaps(start,end,x.start,x.end));
-}
-function allCandidates(){
- const result=[];
- for(const interval of calendar.open_intervals){
-  for(let t=Math.ceil(interval.start/1800)*1800;t+30*60<=interval.end;t+=30*60) result.push(t);
- }
- return result;
-}
-function renderDays(){
- const year=monthCursor.getFullYear(),month=monthCursor.getMonth();
- $("monthLabel").textContent=monthCursor.toLocaleDateString(undefined,{month:"long",year:"numeric"});
- const first=new Date(year,month,1),offset=first.getDay(),count=new Date(year,month+1,0).getDate();
- const candidates=allCandidates(),duration=services[$("service").value].duration;
- let html="";
- for(let i=0;i<offset;i++)html+='<button class="day empty" disabled></button>';
- for(let day=1;day<=count;day++){
-  const d=new Date(year,month,day),key=localDateKey(d);
-  const free=candidates.some(t=>{const x=new Date(t*1000);return localDateKey(x)===key&&isOpenSlot(t,duration)});
-  const chosen=selectedDate===key;
-  html+='<button class="day '+(free?'has-free ':'')+(chosen?'selected':'')+'" data-date="'+key+'" '+(!free?'disabled':'')+'>'+day+'</button>';
- }
- const total=offset+count;for(let i=total;i%7!==0;i++)html+='<button class="day empty" disabled></button>';
- $("days").innerHTML=html;
- $("days").querySelectorAll("[data-date]").forEach(b=>b.addEventListener("click",()=>{selectedDate=b.dataset.date;selectedStart=null;renderDays();renderTimes()}));
-}
-function renderTimes(){
- const duration=services[$("service").value].duration;
- const slots=allCandidates().filter(t=>{const d=new Date(t*1000);return selectedDate===localDateKey(d)&&isOpenSlot(t,duration)});
- $("times").innerHTML=slots.map(t=>'<button type="button" class="time '+(selectedStart===t?'selected':'')+'" data-time="'+t+'">'+new Date(t*1000).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})+'</button>').join("");
- $("times").querySelectorAll("[data-time]").forEach(b=>b.addEventListener("click",()=>{selectedStart=Number(b.dataset.time);renderTimes();updateSummary()}));
- $("slotHint").textContent=selectedDate? (slots.length? "Available start times in your local timezone:":"No start times fit this session on this date."):"Select a date to see available start times.";
- updateSummary();
-}
-function updateSummary(){
- $("submit").disabled=!selectedStart;
- $("selectionSummary").textContent=selectedStart?"Selected: "+new Date(selectedStart*1000).toLocaleString():"No time selected yet.";
-}
-async function loadCalendar(){
- const start=new Date(monthCursor.getFullYear(),monthCursor.getMonth(),1).getTime()/1000;
- const end=new Date(monthCursor.getFullYear(),monthCursor.getMonth()+1,1).getTime()/1000;
- $("error").textContent="";
- try{
-  const r=await fetch(API_BASE+"/calendar?start="+Math.floor(start)+"&end="+Math.floor(end));
-  if(!r.ok)throw new Error("Calendar service is unavailable.");
-  calendar=await r.json();renderDays();renderTimes();
- }catch(e){$("error").textContent=e.message+" Please try again later.";calendar={open_intervals:[],busy_intervals:[]};renderDays();renderTimes();}
-}
-$("prev").onclick=()=>{monthCursor.setMonth(monthCursor.getMonth()-1);selectedDate=null;selectedStart=null;loadCalendar()};
-$("next").onclick=()=>{monthCursor.setMonth(monthCursor.getMonth()+1);selectedDate=null;selectedStart=null;loadCalendar()};
-$("service").onchange=()=>{const s=services[$("service").value];$("price").textContent="$"+s.usd+" / ¥"+s.cny;selectedStart=null;renderDays();renderTimes()};
-let pendingBookingRequest = null;
+const $ = id => document.getElementById(id);
+const localDateKey = d => [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-");
+const monthCursor = new Date();
+monthCursor.setDate(1);
+monthCursor.setHours(0,0,0,0);
+const DAY = 86400, BEIJING_OFFSET = 8 * 3600, STEP = 300;
+const PIXELS_PER_HOUR = 60;
+let busyIntervals = [], calendarReady = false, calendarRequest = 0;
+let selectedDate = null, selectedStart = null;
+let selectedService = $("service").value;
+let submitting = false, pendingBookingRequest = null;
 
-$("bookingForm").addEventListener("submit", async (event) => {
-    event.preventDefault();
+$("week").innerHTML = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(x => "<div>"+x+"</div>").join("");
 
-    if (!selectedStart) {
+function overlaps(a,b,c,d) {
+    return a < d && c < b;
+}
+
+function dayBounds(key) {
+    const [year,month,day] = key.split("-").map(Number);
+    return [
+        new Date(year, month-1, day).getTime()/1000,
+        new Date(year, month-1, day+1).getTime()/1000
+    ];
+}
+
+// Beijing business windows are computed on the absolute time axis.
+// A browser-local day may intersect two different Beijing dates.
+function businessWindows(start, end) {
+    const result = [];
+    for (let day = Math.floor((start + BEIJING_OFFSET)/DAY)*DAY - BEIJING_OFFSET;
+         day < end; day += DAY) {
+        const a = day + 9*3600, b = day + 19*3600;
+        if (overlaps(a,b,start,end)) result.push({start:a,end:b});
+    }
+    return result;
+}
+
+function bookingFits(start, duration) {
+    if (!calendarReady || start <= Date.now()/1000) return false;
+    const end = start + duration*60;
+    return businessWindows(start,end).some(x => start >= x.start && end <= x.end) &&
+        !busyIntervals.some(x => overlaps(start,end,x.start_at,x.start_at+x.duration_minutes*60));
+}
+
+// Determine whether a day has room for a booking without generating time slots.
+function dayHasRoom(key, duration) {
+    if (!calendarReady) return false;
+    const [dayStart, dayEnd] = dayBounds(key);
+    for (const window of businessWindows(dayStart,dayEnd)) {
+        let start = Math.ceil(Math.max(window.start,dayStart,(Date.now()/1000)+1)/STEP)*STEP;
+        for (const busy of busyIntervals) {
+            const end = busy.start_at + busy.duration_minutes*60;
+            if (end <= start) continue;
+            if (busy.start_at >= start+duration*60) break;
+            start = Math.ceil(end/STEP)*STEP;
+        }
+        if (start < dayEnd && start+duration*60 <= window.end) return true;
+    }
+    return false;
+}
+
+function renderDays() {
+    const year = monthCursor.getFullYear(), month = monthCursor.getMonth();
+    $("monthLabel").textContent = monthCursor.toLocaleDateString(undefined,{month:"long",year:"numeric"});
+    const offset = new Date(year,month,1).getDay(), count = new Date(year,month+1,0).getDate();
+    let html = "";
+    for (let i=0;i<offset;i++) html += '<button class="day empty" disabled></button>';
+    for (let day=1;day<=count;day++) {
+        const key = localDateKey(new Date(year,month,day));
+        const free = dayHasRoom(key,services[selectedService].duration);
+        html += '<button type="button" class="day '+(free?'has-free ':'')+(selectedDate===key?'selected':'')+
+            '" data-date="'+key+'" '+(!calendarReady || submitting?'disabled':'')+'>'+day+'</button>';
+    }
+    for (let i=offset+count;i%7!==0;i++) html += '<button class="day empty" disabled></button>';
+    $("days").innerHTML = html;
+    $("days").querySelectorAll("[data-date]").forEach(button => button.onclick = () => {
+        selectedDate = button.dataset.date;
+        selectedStart = null;
+        $("error").textContent = "";
+        renderDays();
+        renderTimeline(true);
+    });
+}
+
+function clock(timestamp) {
+    return new Date(timestamp*1000).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"});
+}
+
+function renderTimeline(scrollToBusiness = false) {
+    const previousScroll = $("times").querySelector(".timeline-scroll")?.scrollTop || 0;
+    $("times").replaceChildren();
+    if (!selectedDate || !calendarReady) {
+        $("slotHint").textContent = calendarReady ? "Select a date to see the timeline." : "Loading calendar…";
+        updateSummary();
         return;
     }
+    $("slotHint").textContent = selectedDate+" · Times shown in your local timezone";
+    const [dayStart,dayEnd] = dayBounds(selectedDate);
+    const duration = services[selectedService].duration;
+    // If a booking crosses local midnight, show the remainder of its block.
+    const axisEnd = selectedStart === null ? dayEnd : Math.max(dayEnd,selectedStart+duration*60);
+    const y = timestamp => (timestamp-dayStart)*PIXELS_PER_HOUR/3600;
+    const scroll = document.createElement("div");
+    scroll.className = "timeline-scroll";
+    const timeline = document.createElement("div");
+    timeline.className = "timeline";
+    timeline.style.height = y(axisEnd)+"px";
+    const labels = document.createElement("div");
+    labels.className = "time-labels";
+    const track = document.createElement("div");
+    track.className = "time-track";
+    timeline.append(labels,track);
+    scroll.append(timeline);
+    $("times").append(scroll);
 
-    const submitButton = $("submit");
-    submitButton.disabled = true;
-    submitButton.textContent = "Reserving…";
+    // Hour labels are decorative; the track itself is continuous.
+    for (let t=dayStart;t<axisEnd;t+=3600) {
+        const label = document.createElement("span");
+        label.className = "time-label";
+        label.style.top = Math.max(7,y(t))+"px";
+        label.textContent = clock(t)+(t>=dayEnd?" +1d":"");
+        labels.append(label);
+        const line = document.createElement("div");
+        line.className = "hour-line";
+        line.style.top = y(t)+"px";
+        track.append(line);
+    }
+
+    function unavailable(start,end) {
+        const a = Math.max(start,dayStart), b = Math.min(end,axisEnd);
+        if (a >= b) return;
+        const block = document.createElement("div");
+        block.className = "unavailable";
+        block.style.top = y(a)+"px";
+        block.style.height = y(b)-y(a)+"px";
+        if (y(b)-y(a)>=18) block.textContent = "Unavailable";
+        track.append(block);
+    }
+
+    const windows = businessWindows(dayStart,axisEnd);
+    let cursor = dayStart;
+    for (const window of windows) {
+        unavailable(cursor,window.start);
+        cursor = Math.max(cursor,window.end);
+    }
+    unavailable(cursor,axisEnd);
+    for (const busy of busyIntervals) unavailable(busy.start_at,busy.start_at+busy.duration_minutes*60);
+
+    if (selectedStart !== null) {
+        const block = document.createElement("div");
+        block.className = "booking-block";
+        block.style.top = y(selectedStart)+"px";
+        block.style.height = duration*PIXELS_PER_HOUR/60+"px";
+        block.textContent = clock(selectedStart)+" – "+clock(selectedStart+duration*60)+" ("+duration+" min)";
+        track.append(block);
+    }
+
+    track.addEventListener("click", event => {
+        if (submitting) return;
+        const offset = event.clientY - track.getBoundingClientRect().top;
+        const start = Math.round((dayStart + offset*3600/PIXELS_PER_HOUR)/STEP)*STEP;
+        if (start < dayStart || start >= dayEnd || !bookingFits(start,duration)) {
+            $("error").textContent = "The entire session must fit in an available time period.";
+            return;
+        }
+        $("error").textContent = "";
+        selectedStart = start;
+        renderTimeline();
+    });
+    const legend = document.createElement("div");
+    legend.className = "timeline-legend";
+    legend.textContent = "Click the timeline to select a start time.";
+    $("times").append(legend);
+    scroll.scrollTop = scrollToBusiness && windows.length
+        ? Math.max(0,y(Math.max(dayStart,windows[0].start))-30)
+        : previousScroll;
+    updateSummary();
+}
+
+function updateSummary() {
+    $("submit").disabled = submitting || !calendarReady || selectedStart === null;
+    $("selectionSummary").textContent = selectedStart === null ? "No time selected yet." :
+        "Selected: "+new Date(selectedStart*1000).toLocaleString()+" – "+
+        new Date((selectedStart+services[selectedService].duration*60)*1000).toLocaleString();
+}
+
+async function loadCalendar() {
+    const request = ++calendarRequest;
+    const start = new Date(monthCursor.getFullYear(),monthCursor.getMonth(),1).getTime()/1000;
+    const end = new Date(monthCursor.getFullYear(),monthCursor.getMonth()+1,1).getTime()/1000;
+    calendarReady = false;
+    busyIntervals = [];
+    renderDays();
+    renderTimeline();
+    try {
+        const response = await fetch(API_BASE+"/calendar?start="+start+"&end="+end);
+        if (!response.ok) throw new Error("Calendar service is unavailable.");
+        const data = await response.json();
+        if (!Array.isArray(data.busy_intervals) || !data.busy_intervals.every(x =>
+            Number.isSafeInteger(x.start_at) && Number.isSafeInteger(x.duration_minutes) && x.duration_minutes>0)) {
+            throw new Error("Invalid calendar response.");
+        }
+        if (request !== calendarRequest) return;
+        busyIntervals = data.busy_intervals;
+        calendarReady = true;
+        if (selectedStart !== null && !bookingFits(selectedStart,services[selectedService].duration)) selectedStart = null;
+        renderDays();
+        renderTimeline(true);
+    } catch (error) {
+        if (request !== calendarRequest) return;
+        $("error").textContent = error.message+" Please try again later.";
+        $("slotHint").textContent = "Calendar unavailable.";
+    }
+}
+
+function changeMonth(delta) {
+    if (submitting) return;
+    monthCursor.setMonth(monthCursor.getMonth()+delta);
+    selectedDate = selectedStart = null;
     $("error").textContent = "";
+    loadCalendar();
+}
+$("prev").onclick = () => changeMonth(-1);
+$("next").onclick = () => changeMonth(1);
+
+$("service").onchange = () => {
+    const next = $("service").value;
+    if (selectedStart !== null && !bookingFits(selectedStart,services[next].duration)) {
+        $("service").value = selectedService;
+        $("error").textContent = "The new session duration does not fit the selected time.";
+        return;
+    }
+    selectedService = next;
+    const service = services[selectedService];
+    $("price").textContent = "$"+service.usd+" / ¥"+service.cny;
+    $("error").textContent = "";
+    renderDays();
+    renderTimeline();
+};
+
+$("bookingForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    if (selectedStart === null || submitting || !calendarReady) return;
 
     const payload = {
-        service_id: $("service").value,
+        service_id: selectedService,
         start_at: selectedStart,
-        customer: {
-            name: $("name").value.trim(),
-            email: $("email").value.trim()
-        },
-        topic: $("topic").value.trim()
+        customer_name: $("name").value.trim(),
+        customer_email: $("email").value.trim(),
+        discussion_topic: $("topic").value.trim()
     };
-
     const fingerprint = JSON.stringify(payload);
-
-    if (
-        !pendingBookingRequest ||
-        pendingBookingRequest.fingerprint !== fingerprint
-    ) {
-        pendingBookingRequest = {
-            fingerprint,
-            key: crypto.randomUUID()
-        };
+    if (!pendingBookingRequest || pendingBookingRequest.fingerprint !== fingerprint) {
+        pendingBookingRequest = {fingerprint,key:crypto.randomUUID()};
     }
 
+    submitting = true;
+    $("service").disabled = true;
+    $("prev").disabled = $("next").disabled = true;
+    $("submit").textContent = "Reserving…";
+    $("error").textContent = "";
+    renderDays();
+    updateSummary();
     try {
-        const response = await fetch(API_BASE + "/bookings", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                "Idempotency-Key": pendingBookingRequest.key
-            },
-            body: fingerprint
+        const response = await fetch(API_BASE+"/bookings", {
+            method:"POST",
+            headers:{"Content-Type":"application/json","Idempotency-Key":pendingBookingRequest.key},
+            body:fingerprint
         });
-
         const data = await response.json();
-
         if (!response.ok) {
-            // Only definite business rejections discard this key.
-            // For 5xx and other uncertain responses, retain it so a retry
-            // can retrieve the original result if the booking was committed.
-            if ([400, 409, 422].includes(response.status)) {
-                pendingBookingRequest = null;
+            if ([400,409,422].includes(response.status)) pendingBookingRequest = null;
+            if (response.status === 409) {
+                selectedStart = null;
+                await loadCalendar();
             }
-
-            throw new Error(
-                data.detail || "This time is no longer available. Please choose another time."
-            );
+            throw new Error(typeof data.detail === "string" ? data.detail : "Reservation rejected. Please choose another time.");
         }
-
-        if (!data.status_url || !data.booking_token) {
-            throw new Error("The booking service returned an incomplete response.");
-        }
-
+        const token = response.headers.get("X-Booking-Token");
+        if (!data.booking_id || !token) throw new Error("The booking service returned an incomplete response.");
+        sessionStorage.setItem("booking_token_"+data.booking_id,token);
         pendingBookingRequest = null;
-        sessionStorage.setItem(
-            "booking_token_" + data.booking_id,
-            data.booking_token
-        );
-        location.href = data.status_url;
+        location.href = "order.html?booking_id="+encodeURIComponent(data.booking_id);
     } catch (error) {
         $("error").textContent = error.message;
-        submitButton.disabled = false;
-        submitButton.textContent = "Reserve this time";
-        await loadCalendar();
+        submitting = false;
+        $("service").disabled = false;
+        $("prev").disabled = $("next").disabled = false;
+        $("submit").textContent = "Reserve this time";
+        renderDays();
+        updateSummary();
     }
 });
-$("service").dispatchEvent(new Event("change"));loadCalendar();
+loadCalendar();
 </script></body></html>
