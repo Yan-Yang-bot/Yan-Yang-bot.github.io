@@ -128,7 +128,7 @@ function renderDays() {
         const key = localDateKey(new Date(year,month,day));
         const free = dayHasRoom(key,services[selectedService].duration);
         html += '<button type="button" class="day '+(free?'has-free ':'')+(selectedDate===key?'selected':'')+
-            '" data-date="'+key+'" '+(!calendarReady || submitting?'disabled':'')+'>'+day+'</button>';
+            '" data-date="'+key+'" '+(!free || submitting?'disabled':'')+'>'+day+'</button>';
     }
     for (let i=offset+count;i%7!==0;i++) html += '<button class="day empty" disabled></button>';
     $("days").innerHTML = html;
@@ -217,8 +217,11 @@ function renderTimeline(scrollToBusiness = false) {
     track.addEventListener("click", event => {
         if (submitting) return;
         const offset = event.clientY - track.getBoundingClientRect().top;
-        const start = Math.round((dayStart + offset*3600/PIXELS_PER_HOUR)/STEP)*STEP;
-        if (start < dayStart || start >= dayEnd || !bookingFits(start,duration)) {
+        const clicked = dayStart + offset*3600/PIXELS_PER_HOUR;
+        const start = Math.round(clicked/STEP)*STEP;
+        const clickedUnavailable = !windows.some(x => clicked >= x.start && clicked < x.end) ||
+            busyIntervals.some(x => clicked >= x.start_at && clicked < x.start_at+x.duration_minutes*60);
+        if (clickedUnavailable || start < dayStart || start >= dayEnd || !bookingFits(start,duration)) {
             $("error").textContent = "The entire session must fit in an available time period.";
             return;
         }
