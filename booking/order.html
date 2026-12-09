@@ -40,10 +40,10 @@ async function loadBooking(){
  }catch(e){showMessage(e.message,"error")}
 }
 function render(){
- $("amount").textContent=booking.amount!=null?((booking.currency==="CNY"?"¥":"$")+booking.amount+" "+booking.currency):("$"+(booking.prices?.USD??"—")+" / ¥"+(booking.prices?.CNY??"—"));
- $("summary").textContent=booking.service_name+" · "+fmt(booking.start_at)+" – "+fmt(booking.end_at);
+ $("amount").textContent=booking.price_display;
+ $("summary").textContent=booking.service_name+" · "+fmt(booking.start_at)+" – "+fmt(booking.start_at+booking.duration_minutes*60);
  $("bookingId").textContent="Booking ID: "+booking.booking_id;
- if(booking.status==="confirmed"||booking.payment_status==="paid"){
+ if(booking.status==="confirmed"){
   setStatus("Payment successful","success");$("paymentSection").classList.add("hidden");$("instructions").classList.add("hidden");$("countdown").textContent="Your session is confirmed. Thank you.";showMessage("Your payment has been confirmed and your booking is locked.","success");return;
  }
  if(["expired","cancelled"].includes(booking.status)){
@@ -68,7 +68,7 @@ function updateCountdown(){
 function renderInstructions(method,x){
  const box=$("instructions");box.classList.remove("hidden");
  let html='<h2>'+({zelle:"Pay with Zelle",venmo:"Pay with Venmo",wechat:"Pay with Enterprise WeChat"}[method]||"Payment instructions")+'</h2>';
- html+='<div class="row"><span>Amount</span><strong>'+(x.currency==="CNY"?"¥":"$")+x.amount+" "+x.currency+'</strong></div>';
+ html+='<div class="row"><span>Price</span><strong>'+escapeHtml(x.price_display)+'</strong></div>';
  if(x.recipient)html+='<div class="row"><span>Recipient</span><strong>'+escapeHtml(x.recipient)+'</strong></div>';
  if(x.account_hint)html+='<div class="row"><span>Payment details</span><strong>'+escapeHtml(x.account_hint)+'</strong></div>';
  if(x.booking_reference)html+='<div class="row"><span>Reference</span><strong>'+escapeHtml(x.booking_reference)+'</strong><button class="copy" id="copyRef">Copy</button></div>';
@@ -88,10 +88,8 @@ async function chooseMethod(method){
   const r=await fetch(API_BASE+"/bookings/"+encodeURIComponent(bookingId)+"/payment",{method:"POST",headers:authHeaders({"Content-Type":"application/json"}),body:JSON.stringify({method})});
   const data=await r.json();if(!r.ok)throw new Error(data.detail||"Could not select this payment method.");
   booking.payment_method=method;
-  booking.payment_status="awaiting_manual_confirmation";
+  booking.status="pending_payment";
   booking.payment_instructions=data.payment_instructions;
-  booking.amount=data.amount??data.payment_instructions?.amount??booking.amount;
-  booking.currency=data.currency??data.payment_instructions?.currency??booking.currency;
   render();
  }catch(e){showMessage(e.message,"error")}
 }
