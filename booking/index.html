@@ -6,6 +6,7 @@
 <style>
 :root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#18212b;background:#f7f8fa;font-synthesis:none}
 *{box-sizing:border-box}body{margin:0;padding:32px 20px}a{color:inherit}.shell{max-width:1120px;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:28px}.brand{font-weight:700;letter-spacing:-.03em;text-decoration:none}.muted{color:#667085}.layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(300px,.85fr);gap:22px}.panel{background:white;border:1px solid #e5e8ed;border-radius:16px;padding:22px;box-shadow:0 5px 20px #18212b08}h1{font-size:30px;letter-spacing:-.04em;margin:0 0 8px}h2{font-size:18px;margin:0 0 16px}.monthbar{display:flex;align-items:center;justify-content:space-between;margin:18px 0}.monthbar button,.day{border:1px solid #e5e8ed;background:white;border-radius:9px;cursor:pointer}.monthbar button{width:36px;height:36px;font-size:18px}.week,.days{display:grid;grid-template-columns:repeat(7,1fr);gap:7px}.week div{text-align:center;color:#667085;font-size:12px;padding:7px}.day{min-height:48px;font-size:14px;position:relative}.day:disabled{cursor:default;color:#c0c5ce;background:#fafafa}.day.has-free:after{content:"";position:absolute;bottom:6px;left:calc(50% - 3px);width:6px;height:6px;border-radius:50%;background:#26966b}.day.selected{border-color:#2868d7;background:#eef4ff;color:#174da7}.day.empty{visibility:hidden}
+.timezone-control{display:flex;align-items:center;gap:10px;margin:14px 0 10px}.timezone-control span{font-size:13px;font-weight:600;color:#475467}.timezone-control select{max-width:100%;border:1px solid #d8dde5;border-radius:9px;padding:8px 10px;font:inherit;background:white;color:#18212b}.timezone-control select:focus{outline:2px solid #c6d8ff;outline-offset:1px}
 .times{margin-top:14px}
 .timeline-scroll{max-height:480px;overflow:auto;border:1px solid #e5e8ed;border-radius:9px;background:#fff}
 .timeline{display:grid;grid-template-columns:82px minmax(0,1fr);position:relative}
@@ -25,6 +26,7 @@
 <div class="layout">
 <section class="panel">
 <h2>1. Choose a date and time</h2>
+<label class="timezone-control"><span>Display time zone</span><select id="timeZone" aria-label="Display time zone"></select></label>
 <div class="monthbar"><button id="prev" aria-label="Previous month">‹</button><strong id="monthLabel"></strong><button id="next" aria-label="Next month">›</button></div>
 <div class="week" id="week"></div><div class="days" id="days"></div>
 <div class="slot-hint" id="slotHint">Select a date to see the timeline.</div>
@@ -57,16 +59,79 @@ const services = {
     paper_review: {duration: 60, usd: 100, cny: 650}
 };
 const $ = id => document.getElementById(id);
-const localDateKey = d => [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-");
-const monthCursor = new Date();
-monthCursor.setDate(1);
-monthCursor.setHours(0,0,0,0);
 const DAY = 86400, BEIJING_OFFSET = 8 * 3600, STEP = 300;
 const PIXELS_PER_HOUR = 60;
+const detectedTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Shanghai";
+let selectedTimeZone = detectedTimeZone;
+const timeFormatterCache = new Map();
+
+function timeParts(timestamp, zone = selectedTimeZone) {
+    if (!timeFormatterCache.has(zone)) {
+        timeFormatterCache.set(zone, new Intl.DateTimeFormat("en-US-u-ca-gregory", {
+            timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit",
+            hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"
+        }));
+    }
+    const values = {};
+    for (const part of timeFormatterCache.get(zone).formatToParts(new Date(timestamp*1000))) {
+        if (part.type !== "literal") values[part.type] = Number(part.value);
+    }
+    return values;
+}
+
+function dateKey(year,month,day) {
+    return [year,String(month).padStart(2,"0"),String(day).padStart(2,"0")].join("-");
+}
+
+function dateKeyAt(timestamp, zone = selectedTimeZone) {
+    const p = timeParts(timestamp,zone);
+    return dateKey(p.year,p.month,p.day);
+}
+
+// Find the first instant belonging to a local calendar date, including DST midnight changes.
+function zonedDayStart(year,month,day,zone=selectedTimeZone) {
+    const target = dateKey(year,month,day);
+    const utcMidnight = Date.UTC(year,month-1,day)/1000;
+    let low = Math.floor(utcMidnight-36*3600);
+    let high = Math.ceil(utcMidnight+36*3600);
+    while (dateKeyAt(low,zone) >= target) low -= DAY;
+    while (dateKeyAt(high,zone) < target) high += DAY;
+    while (high-low > 1) {
+        const middle = Math.floor((low+high)/2);
+        if (dateKeyAt(middle,zone) >= target) high = middle;
+        else low = middle;
+    }
+    return high;
+}
+
+const initialToday = timeParts(Date.now()/1000);
+let viewYear = initialToday.year, viewMonth = initialToday.month-1;
 let busyIntervals = [], calendarReady = false, calendarRequest = 0;
 let selectedDate = null, selectedStart = null;
 let selectedService = $("service").value;
 let submitting = false, pendingBookingRequest = null;
+
+function populateTimeZones() {
+    const select = $("timeZone");
+    const fallbackZones = [
+        "UTC","Asia/Shanghai","Asia/Tokyo","Asia/Hong_Kong","Asia/Singapore","Asia/Seoul",
+        "Europe/London","Europe/Paris","Europe/Berlin","America/Los_Angeles","America/Denver",
+        "America/Chicago","America/New_York","Australia/Sydney","Pacific/Auckland"
+    ];
+    let zones = [];
+    try {
+        if (typeof Intl.supportedValuesOf === "function") zones = Intl.supportedValuesOf("timeZone");
+    } catch (_) {}
+    if (!zones.length) zones = fallbackZones;
+    if (!zones.includes(detectedTimeZone)) zones.push(detectedTimeZone);
+    if (!zones.includes("UTC")) zones.push("UTC");
+    select.add(new Option("Device time ("+detectedTimeZone+")","__device__"));
+    for (const zone of [...new Set(zones)].filter(x => x !== detectedTimeZone).sort((a,b) => a.localeCompare(b))) {
+        select.add(new Option(zone,zone));
+    }
+    select.value = "__device__";
+    select.addEventListener("change", handleTimeZoneChange);
+}
 
 $("week").innerHTML = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(x => "<div>"+x+"</div>").join("");
 
@@ -76,9 +141,18 @@ function overlaps(a,b,c,d) {
 
 function dayBounds(key) {
     const [year,month,day] = key.split("-").map(Number);
+    const next = new Date(Date.UTC(year,month-1,day+1));
     return [
-        new Date(year, month-1, day).getTime()/1000,
-        new Date(year, month-1, day+1).getTime()/1000
+        zonedDayStart(year,month,day),
+        zonedDayStart(next.getUTCFullYear(),next.getUTCMonth()+1,next.getUTCDate())
+    ];
+}
+
+function displayedMonthBounds() {
+    const next = new Date(Date.UTC(viewYear,viewMonth+1,1));
+    return [
+        zonedDayStart(viewYear,viewMonth+1,1),
+        zonedDayStart(next.getUTCFullYear(),next.getUTCMonth()+1,1)
     ];
 }
 
@@ -119,13 +193,15 @@ function dayHasRoom(key, duration) {
 }
 
 function renderDays() {
-    const year = monthCursor.getFullYear(), month = monthCursor.getMonth();
-    $("monthLabel").textContent = monthCursor.toLocaleDateString(undefined,{month:"long",year:"numeric"});
-    const offset = new Date(year,month,1).getDay(), count = new Date(year,month+1,0).getDate();
+    const year = viewYear, month = viewMonth;
+    $("monthLabel").textContent = new Intl.DateTimeFormat(undefined,{month:"long",year:"numeric",timeZone:"UTC"})
+        .format(new Date(Date.UTC(year,month,1,12)));
+    const offset = new Date(Date.UTC(year,month,1)).getUTCDay();
+    const count = new Date(Date.UTC(year,month+1,0)).getUTCDate();
     let html = "";
     for (let i=0;i<offset;i++) html += '<button class="day empty" disabled></button>';
     for (let day=1;day<=count;day++) {
-        const key = localDateKey(new Date(year,month,day));
+        const key = dateKey(year,month+1,day);
         const free = dayHasRoom(key,services[selectedService].duration);
         html += '<button type="button" class="day '+(free?'has-free ':'')+(selectedDate===key?'selected':'')+
             '" data-date="'+key+'" '+(!free || submitting?'disabled':'')+'>'+day+'</button>';
@@ -142,7 +218,16 @@ function renderDays() {
 }
 
 function clock(timestamp) {
-    return new Date(timestamp*1000).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"});
+    return new Date(timestamp*1000).toLocaleTimeString(undefined,{
+        timeZone:selectedTimeZone,hour:"numeric",minute:"2-digit"
+    });
+}
+
+function formatDateTime(timestamp) {
+    return new Date(timestamp*1000).toLocaleString(undefined,{
+        timeZone:selectedTimeZone,year:"numeric",month:"short",day:"numeric",
+        hour:"numeric",minute:"2-digit",timeZoneName:"short"
+    });
 }
 
 function renderTimeline(scrollToBusiness = false) {
@@ -153,7 +238,7 @@ function renderTimeline(scrollToBusiness = false) {
         updateSummary();
         return;
     }
-    $("slotHint").textContent = selectedDate+" · Times shown in your local timezone";
+    $("slotHint").textContent = selectedDate+" · Times shown in "+selectedTimeZone;
     const [dayStart,dayEnd] = dayBounds(selectedDate);
     const duration = services[selectedService].duration;
     // If a booking crosses local midnight, show the remainder of its block.
@@ -242,14 +327,13 @@ function renderTimeline(scrollToBusiness = false) {
 function updateSummary() {
     $("submit").disabled = submitting || !calendarReady || selectedStart === null;
     $("selectionSummary").textContent = selectedStart === null ? "No time selected yet." :
-        "Selected: "+new Date(selectedStart*1000).toLocaleString()+" – "+
-        new Date((selectedStart+services[selectedService].duration*60)*1000).toLocaleString();
+        "Selected: "+formatDateTime(selectedStart)+" – "+
+        formatDateTime(selectedStart+services[selectedService].duration*60);
 }
 
 async function loadCalendar() {
     const request = ++calendarRequest;
-    const start = new Date(monthCursor.getFullYear(),monthCursor.getMonth(),1).getTime()/1000;
-    const end = new Date(monthCursor.getFullYear(),monthCursor.getMonth()+1,1).getTime()/1000;
+    const [start,end] = displayedMonthBounds();
     calendarReady = false;
     busyIntervals = [];
     renderDays();
@@ -277,11 +361,39 @@ async function loadCalendar() {
 
 function changeMonth(delta) {
     if (submitting) return;
-    monthCursor.setMonth(monthCursor.getMonth()+delta);
+    const next = new Date(Date.UTC(viewYear,viewMonth+delta,1));
+    viewYear = next.getUTCFullYear();
+    viewMonth = next.getUTCMonth();
     selectedDate = selectedStart = null;
     $("error").textContent = "";
     loadCalendar();
 }
+
+function handleTimeZoneChange() {
+    if (submitting) return;
+    const oldToday = timeParts(Date.now()/1000,selectedTimeZone);
+    const wasViewingCurrentMonth = viewYear === oldToday.year && viewMonth === oldToday.month-1;
+    selectedTimeZone = $("timeZone").value === "__device__" ? detectedTimeZone : $("timeZone").value;
+
+    if (selectedStart !== null) {
+        selectedDate = dateKeyAt(selectedStart);
+        const [year,month] = selectedDate.split("-").map(Number);
+        viewYear = year;
+        viewMonth = month-1;
+    } else if (selectedDate !== null) {
+        const [year,month] = selectedDate.split("-").map(Number);
+        viewYear = year;
+        viewMonth = month-1;
+    } else if (wasViewingCurrentMonth) {
+        const today = timeParts(Date.now()/1000,selectedTimeZone);
+        viewYear = today.year;
+        viewMonth = today.month-1;
+    }
+
+    $("error").textContent = "";
+    loadCalendar();
+}
+
 $("prev").onclick = () => changeMonth(-1);
 $("next").onclick = () => changeMonth(1);
 
@@ -353,5 +465,6 @@ $("bookingForm").addEventListener("submit", async event => {
         updateSummary();
     }
 });
+populateTimeZones();
 loadCalendar();
 </script></body></html>
