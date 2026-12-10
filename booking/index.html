@@ -88,18 +88,20 @@ function dateKeyAt(timestamp, zone = selectedTimeZone) {
     return dateKey(p.year,p.month,p.day);
 }
 
-// Convert a wall-clock date/time in an IANA time zone to an absolute Unix timestamp.
-function zonedTimestamp(year,month,day,hour=0,minute=0,second=0,zone=selectedTimeZone) {
-    const target = Date.UTC(year,month-1,day,hour,minute,second);
-    let guess = target;
-    for (let i=0;i<6;i++) {
-        const p = timeParts(guess/1000,zone);
-        const represented = Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute,p.second);
-        const adjustment = target-represented;
-        if (adjustment === 0) break;
-        guess += adjustment;
+// Find the first instant belonging to a local calendar date, including DST midnight changes.
+function zonedDayStart(year,month,day,zone=selectedTimeZone) {
+    const target = dateKey(year,month,day);
+    const utcMidnight = Date.UTC(year,month-1,day)/1000;
+    let low = Math.floor(utcMidnight-36*3600);
+    let high = Math.ceil(utcMidnight+36*3600);
+    while (dateKeyAt(low,zone) >= target) low -= DAY;
+    while (dateKeyAt(high,zone) < target) high += DAY;
+    while (high-low > 1) {
+        const middle = Math.floor((low+high)/2);
+        if (dateKeyAt(middle,zone) >= target) high = middle;
+        else low = middle;
     }
-    return Math.round(guess/1000);
+    return high;
 }
 
 const initialToday = timeParts(Date.now()/1000);
@@ -141,16 +143,16 @@ function dayBounds(key) {
     const [year,month,day] = key.split("-").map(Number);
     const next = new Date(Date.UTC(year,month-1,day+1));
     return [
-        zonedTimestamp(year,month,day,0,0,0),
-        zonedTimestamp(next.getUTCFullYear(),next.getUTCMonth()+1,next.getUTCDate(),0,0,0)
+        zonedDayStart(year,month,day),
+        zonedDayStart(next.getUTCFullYear(),next.getUTCMonth()+1,next.getUTCDate())
     ];
 }
 
 function displayedMonthBounds() {
     const next = new Date(Date.UTC(viewYear,viewMonth+1,1));
     return [
-        zonedTimestamp(viewYear,viewMonth+1,1,0,0,0),
-        zonedTimestamp(next.getUTCFullYear(),next.getUTCMonth()+1,1,0,0,0)
+        zonedDayStart(viewYear,viewMonth+1,1),
+        zonedDayStart(next.getUTCFullYear(),next.getUTCMonth()+1,1)
     ];
 }
 
