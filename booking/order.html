@@ -17,7 +17,7 @@
 <p class="meta">You can change your payment method while this booking is awaiting payment.</p>
 <div class="methods">
 <button class="method" data-method="zelle"><strong>Zelle</strong><small>US bank transfer</small></button>
-<button class="method" data-method="wechat"><strong>Enterprise WeChat</strong><small>Scan the payment QR code</small></button>
+<button class="method" data-method="wechat"><strong>WeChat Pay</strong><small>Scan the payment QR code</small></button>
 <button class="method" data-method="alipay"><strong>AliPay</strong><small>Scan the payment QR code</small></button>
 <button class="method" data-method="paypal"><strong>PayPal</strong><small>Pay with PayPal.Me</small></button>
 </div></section>
@@ -68,7 +68,7 @@ function updateCountdown(){
 }
 function renderInstructions(method,x){
  const box=$("instructions");box.classList.remove("hidden");
- let html='<h2>'+({zelle:"Pay with Zelle",wechat:"Pay with Enterprise WeChat",alipay:"Pay with AliPay",paypal:"Pay with PayPal"}[method]||"Payment instructions")+'</h2>';
+ let html='<h2>'+({zelle:"Pay with Zelle",wechat:"Pay with WeChat",alipay:"Pay with AliPay",paypal:"Pay with PayPal"}[method]||"Payment instructions")+'</h2>';
  html+='<div class="row"><span>Price</span><strong>'+escapeHtml(x.price_display)+'</strong></div>';
  if(x.recipient)html+='<div class="row"><span>Recipient</span><strong>'+escapeHtml(x.recipient)+'</strong></div>';
  if(x.account_hint)html+='<div class="row"><span>Payment details</span><strong>'+escapeHtml(x.account_hint)+'</strong></div>';
