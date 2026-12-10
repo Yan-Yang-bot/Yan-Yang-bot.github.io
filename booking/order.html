@@ -75,8 +75,9 @@ function renderInstructions(method,x){
  if(x.booking_reference)html+='<div class="row"><span>Reference</span><strong>'+escapeHtml(x.booking_reference)+'</strong><button class="copy" id="copyRef">Copy</button></div>';
  if(x.qr_image_url)html+='<img class="qr" src="'+escapeAttr(new URL(x.qr_image_url, API_BASE).href)+'" alt="Payment QR code">';
  if(x.payment_url){
-  const url=new URL(x.payment_url);
-  if(url.protocol==="https:")html+='<p><a class="btn primary" href="'+escapeAttr(url.href)+'" target="_blank" rel="noopener noreferrer">Open PayPal.Me</a></p>';
+  const label=x.payment_url.trim().replace(/^https?:\/\//i,"");
+  const href="https://"+label;
+  if(URL.canParse(href))html+='<p><a class="btn primary" href="'+escapeAttr(href)+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(label)+'</a></p>';
  }
  if(x.note)html+='<p class="notice">'+escapeHtml(x.note)+'</p>';
  html+='<p class="notice">After payment, no further submission is required. The booking will be confirmed after the payment is checked.</p>';
