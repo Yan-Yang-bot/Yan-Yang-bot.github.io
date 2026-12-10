@@ -8,13 +8,13 @@ Display timezone: visitor's browser timezone
 
 ## 1. Scope
 
-One instructor and one shared calendar. Three payment methods, all handled manually:
+One instructor and one shared calendar. Four payment methods, all handled manually:
 
 - Zelle: static recipient details; administrator manually confirms actual receipt.
-- Venmo: personal-account payment instructions; administrator manually confirms actual receipt.
-- Enterprise WeChat: QR payment instructions; administrator manually confirms actual receipt.
+- WeChat Pay and AliPay: QR payment instructions; administrator manually confirms actual receipt.
+- PayPal: recipient and PayPal.Me link; administrator manually confirms actual receipt.
 
-PayPal REST API, automatic checkout, Capture, and Webhook integration are out of scope. If a PayPal personal QR code is added later, it can be introduced as another manual payment method after the QR image and account instructions are supplied.
+PayPal REST API, automatic checkout, Capture, and Webhook integration are out of scope.
 
 Wise and Stripe are out of scope. There is no customer payment-submission form.
 
@@ -72,11 +72,11 @@ The frontend requests the currently displayed calendar range (e.g. one month); c
 
 ### Payment selection
 
-The booking is created before a payment method is chosen. The order-status page always displays all three payment methods. Selecting any method calls the same endpoint:
+The booking is created before a payment method is chosen. The order-status page displays all four payment methods. Selecting any method calls the same endpoint:
 
 `POST /api/v1/bookings/{id}/payment`
 
-- Zelle, Venmo, Enterprise WeChat: backend returns payment instructions inline (recipient/account hint, amount/currency, booking reference, and/or configured QR image URL).
+The backend returns payment instructions inline, including the amount, booking reference, and the recipient, QR image, or payment link for the selected method.
 
 The current payment attempt/method is replaced on each new selection while the booking remains unpaid and held. The hold deadline does not reset.
 
