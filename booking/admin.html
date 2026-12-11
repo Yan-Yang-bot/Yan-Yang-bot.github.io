@@ -19,7 +19,7 @@ function base64UrlToUint8Array(value){
  for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);
  return out;
 }
-function isIOS(){return /iphone|ipad|ipod/i.test(navigator.userAgent)}
+function isIOS(){return /iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1)}
 function isInstalledWebApp(){return window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true}
 async function getPushRegistration(){return navigator.serviceWorker.register("/booking/sw.js",{scope:"/booking/"})}
 async function updatePushControls(){
