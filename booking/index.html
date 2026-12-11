@@ -17,7 +17,7 @@
 .unavailable{position:absolute;left:0;right:0;background:#e5e8ed;pointer-events:none;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#667085;font-size:11px}
 .booking-block{position:absolute;left:4px;right:4px;border:1px solid #2868d7;background:#dce9ff;color:#174da7;border-radius:4px;padding:2px 6px;font-size:12px;overflow:hidden;pointer-events:none}
 .timeline-legend{font-size:12px;color:#667085;margin-top:8px}
-.field{display:block;margin:15px 0}.field span{display:block;font-size:13px;font-weight:600;margin-bottom:7px}.field input,.field select,.field textarea{width:100%;border:1px solid #d8dde5;border-radius:9px;padding:11px 12px;font:inherit;background:white}.field textarea{min-height:88px;resize:vertical}.price{background:#f6f8fb;border-radius:10px;padding:13px;margin:15px 0;display:flex;justify-content:space-between;align-items:center}.primary{width:100%;border:0;border-radius:10px;background:#1d2939;color:white;font-weight:650;padding:13px 16px;font:inherit;cursor:pointer}.primary:disabled{opacity:.45;cursor:not-allowed}.notice{font-size:13px;color:#667085;line-height:1.5;margin-top:12px}.error{color:#b42318;font-size:13px;margin-top:12px;min-height:18px}.slot-hint{font-size:13px;color:#667085;margin-top:10px}.required{color:#b42318}@media(max-width:760px){body{padding:20px 12px}.layout{grid-template-columns:1fr}.panel{padding:17px}h1{font-size:25px}}
+.field{display:block;margin:15px 0}.field span{display:block;font-size:13px;font-weight:600;margin-bottom:7px}.field input,.field select,.field textarea{width:100%;border:1px solid #d8dde5;border-radius:9px;padding:11px 12px;font:inherit;background:white}.field textarea{min-height:88px;resize:vertical}.price{background:#f6f8fb;border-radius:10px;padding:13px;margin:15px 0;display:flex;justify-content:space-between;align-items:center}.primary{width:100%;border:0;border-radius:10px;background:#1d2939;color:white;font-weight:650;padding:13px 16px;font:inherit;cursor:pointer}.primary:disabled{opacity:.45;cursor:not-allowed}.notice{font-size:13px;color:#667085;line-height:1.5;margin-top:12px}.slot-hint{font-size:13px;color:#667085;margin-top:10px}.required{color:#b42318}@media(max-width:760px){body{padding:20px 12px}.layout{grid-template-columns:1fr}.panel{padding:17px}h1{font-size:25px}}
 </style>
 </head>
 <body><main class="shell">
@@ -47,7 +47,6 @@
 <label class="field"><span>What would you like to discuss? (optional)</span><textarea id="topic" maxlength="2000" placeholder="A brief description helps me prepare."></textarea></label>
 <div class="slot-hint" id="selectionSummary">No time selected yet.</div>
 <button class="primary" id="submit" type="submit" disabled>Reserve this time</button>
-<div class="error" id="error" role="alert"></div>
 <p class="notice">The selected time is held for up to two hours after reservation, but not beyond the service's advance-booking cutoff. Payment is handled on the next page.</p>
 </form>
 </section></div></main>
@@ -211,8 +210,7 @@ function renderDays() {
     $("days").querySelectorAll("[data-date]").forEach(button => button.onclick = () => {
         selectedDate = button.dataset.date;
         selectedStart = null;
-        $("error").textContent = "";
-        renderDays();
+            renderDays();
         renderTimeline(true);
     });
 }
@@ -307,11 +305,10 @@ function renderTimeline(scrollToBusiness = false) {
         const clickedUnavailable = !windows.some(x => clicked >= x.start && clicked < x.end) ||
             busyIntervals.some(x => clicked >= x.start_at && clicked < x.start_at+x.duration_minutes*60);
         if (clickedUnavailable || start < dayStart || start >= dayEnd || !bookingFits(start,duration)) {
-            $("error").textContent = "The entire session must fit in an available time period.";
+            window.alert("Time slot unavailable.");
             return;
         }
-        $("error").textContent = "";
-        selectedStart = start;
+            selectedStart = start;
         renderTimeline();
     });
     const legend = document.createElement("div");
@@ -354,7 +351,7 @@ async function loadCalendar() {
         renderTimeline(true);
     } catch (error) {
         if (request !== calendarRequest) return;
-        $("error").textContent = error.message+" Please try again later.";
+        window.alert(error.message+" Please try again later.");
         $("slotHint").textContent = "Calendar unavailable.";
     }
 }
@@ -365,7 +362,6 @@ function changeMonth(delta) {
     viewYear = next.getUTCFullYear();
     viewMonth = next.getUTCMonth();
     selectedDate = selectedStart = null;
-    $("error").textContent = "";
     loadCalendar();
 }
 
@@ -390,7 +386,6 @@ function handleTimeZoneChange() {
         viewMonth = today.month-1;
     }
 
-    $("error").textContent = "";
     loadCalendar();
 }
 
@@ -401,13 +396,12 @@ $("service").onchange = () => {
     const next = $("service").value;
     if (selectedStart !== null && !bookingFits(selectedStart,services[next].duration)) {
         $("service").value = selectedService;
-        $("error").textContent = "The new session duration does not fit the selected time.";
+        window.alert("Time slot unavailable.");
         return;
     }
     selectedService = next;
     const service = services[selectedService];
     $("price").textContent = "$"+service.usd+" / ¥"+service.cny;
-    $("error").textContent = "";
     renderDays();
     renderTimeline();
 };
@@ -432,7 +426,6 @@ $("bookingForm").addEventListener("submit", async event => {
     $("service").disabled = true;
     $("prev").disabled = $("next").disabled = true;
     $("submit").textContent = "Reserving…";
-    $("error").textContent = "";
     renderDays();
     updateSummary();
     try {
@@ -456,7 +449,7 @@ $("bookingForm").addEventListener("submit", async event => {
         pendingBookingRequest = null;
         location.href = "order.html?booking_id="+encodeURIComponent(data.booking_id);
     } catch (error) {
-        $("error").textContent = error.message;
+        window.alert(error.message);
         submitting = false;
         $("service").disabled = false;
         $("prev").disabled = $("next").disabled = false;
