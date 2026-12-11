@@ -307,7 +307,7 @@ function renderTimeline(scrollToBusiness = false) {
         const clickedUnavailable = !windows.some(x => clicked >= x.start && clicked < x.end) ||
             busyIntervals.some(x => clicked >= x.start_at && clicked < x.start_at+x.duration_minutes*60);
         if (clickedUnavailable || start < dayStart || start >= dayEnd || !bookingFits(start,duration)) {
-            window.alert("时间段不可用");
+            window.alert("Time slot unavailable.");
             return;
         }
         $("error").textContent = "";
@@ -401,7 +401,7 @@ $("service").onchange = () => {
     const next = $("service").value;
     if (selectedStart !== null && !bookingFits(selectedStart,services[next].duration)) {
         $("service").value = selectedService;
-        window.alert("时间段不可用");
+        window.alert("Time slot unavailable.");
         return;
     }
     selectedService = next;
